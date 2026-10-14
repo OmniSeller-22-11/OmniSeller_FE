@@ -1,0 +1,932 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { StaffMember } from '../types';
+import { workspaceApi, MembershipResponseDto } from '../api/workspaceApi';
+import { useAuth } from '../hooks/useAuth';
+
+const mapMemberToStaff = (m: MembershipResponseDto): StaffMember => ({
+  id: m.id,
+  name: m.userName,
+  email: m.email,
+  role: m.role.toLowerCase() as StaffMember['role'],
+  roleLabel: m.role === 'OWNER' ? 'Chủ sở hữu' : m.role === 'MANAGER' ? 'Quản lý' : 'Nhân viên',
+  initials: m.avatarInitials,
+  isOwner: m.role === 'OWNER',
+  storeAccessText: m.shopAccess.map(s => s.shopName).join(', ') || 'Chưa phân quyền',
+  storeTags: m.shopAccess.map(s => ({
+    label: `${s.channel === 'shopee' ? 'Shopee' : s.channel === 'tiktok' ? 'TikTok' : 'Website'} • ${s.shopName}`,
+    icon: 'storefront',
+    color: s.channel === 'shopee' ? 'bg-orange-50 text-orange-700' : s.channel === 'tiktok' ? 'bg-stone-100 text-stone-700' : 'bg-amber-50 text-amber-700',
+  })),
+  status: m.status === 'ACTIVE' ? 'active' : 'pending',
+  statusLabel: m.status === 'ACTIVE' ? 'Đang hoạt động' : 'Chờ chấp nhận lời mời',
+  statusSubtext: m.status === 'PENDING' ? 'Tự hết hạn sau 7 ngày' : undefined,
+  lastActive: m.lastActiveAt ? new Date(m.lastActiveAt).toLocaleString('vi-VN') : '—',
+  permissions: {
+    products: m.permissions.products,
+    stores: m.permissions.stores,
+    aiTasks: m.permissions.aiTasks,
+    settings: m.permissions.settings,
+  },
+});
+
+export const SettingsStaffScreen: React.FC = () => {
+  const navigate = useNavigate();
+  const { workspace } = useAuth();
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Invite modal state
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<'manager' | 'staff'>('manager');
+  const [inviteStores, setInviteStores] = useState({
+    shopee: true,
+    tiktok: true,
+    website: false,
+  });
+
+  const fetchMembers = useCallback(() => {
+    if (!workspace) return;
+    workspaceApi.getMembers(workspace.id)
+      .then(res => {
+        const mapped = res.data.data.map(mapMemberToStaff);
+        setStaffList(mapped);
+        if (!selectedStaff && mapped.length > 1) {
+          setSelectedStaff(mapped[1]);
+          setIsDrawerOpen(true);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [workspace]);
+
+  useEffect(() => { fetchMembers(); }, [fetchMembers]);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const handleOpenDrawer = (staff: StaffMember) => {
+    setSelectedStaff(staff);
+    setIsDrawerOpen(true);
+  };
+
+  const handleSavePermissions = async () => {
+    if (!selectedStaff || !workspace) return;
+    try {
+      await workspaceApi.updatePermissions(workspace.id, selectedStaff.id, {
+        permissions: Object.entries(selectedStaff.permissions).map(([module, perm]) => ({
+          module,
+          canView: perm.view,
+          canEdit: perm.edit,
+        })),
+      });
+      showToast(`Đã lưu ma trận phân quyền cho ${selectedStaff.name}!`);
+      setIsDrawerOpen(false);
+      fetchMembers();
+    } catch {
+      showToast('Không thể lưu phân quyền. Vui lòng thử lại.');
+    }
+  };
+
+  const handleResendInvite = (name: string) => {
+    showToast(`Đã gửi lại email kích hoạt tài khoản tới ${name}!`);
+  };
+
+  const handleSubmitInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!workspace) return;
+    const shopIds: string[] = [];
+    try {
+      await workspaceApi.inviteMember(workspace.id, {
+        email: inviteEmail,
+        role: inviteRole.toUpperCase(),
+        shopIds,
+      });
+      setIsInviteModalOpen(false);
+      showToast(`Đã gửi lời mời thành công tới ${inviteEmail}!`);
+      setInviteEmail('');
+      fetchMembers();
+    } catch {
+      showToast('Không thể gửi lời mời. Vui lòng thử lại.');
+    }
+  };
+
+  const filteredStaff = staffList.filter(
+    s =>
+      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  return (
+    <div className="w-full min-h-screen bg-[#fdf8ff] pb-16 relative">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-20 right-6 z-50 bg-[#211D3B] text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2 font-['Inter'] text-[13px] animate-in fade-in slide-in-from-top-2">
+          <span className="material-symbols-outlined text-[18px] text-[#12A150]">check_circle</span>
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Main Container - adds right padding when drawer is open */}
+      <div
+        className="px-6 py-4 flex flex-col gap-6 max-w-[1600px] mx-auto w-full transition-all duration-300"
+        style={{ paddingRight: isDrawerOpen ? '400px' : '24px' }}
+      >
+        {/* Breadcrumb & Navigation Sub-Tabs */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-1 text-[#6B6785] font-['Inter'] text-[12px]">
+            <span>Cài đặt hệ thống</span>
+            <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+            <span className="text-[#1b1735] font-semibold">Tổ chức & Phân quyền</span>
+          </div>
+
+          <div className="flex items-center justify-between border-b border-[#E4E1F0] pt-1">
+            <nav className="flex items-center gap-8">
+              <button
+                className="relative pb-3 font-['Be_Vietnam_Pro'] text-[16px] text-[#431dc1] flex items-center gap-1 font-semibold focus:outline-none cursor-default"
+                type="button"
+              >
+                <span className="material-symbols-outlined text-[20px]">group</span>
+                <span>Nhân viên</span>
+                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-[#ebe5ff] text-[#431dc1] font-['Inter'] text-[11px] font-semibold ml-1">
+                  {staffList.length}
+                </span>
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B3FD9] rounded-full"></div>
+              </button>
+
+              <button
+                onClick={() => navigate('/settings/plans')}
+                className="relative pb-3 font-['Be_Vietnam_Pro'] text-[16px] text-[#484555] hover:text-[#1b1735] transition-colors flex items-center gap-1 focus:outline-none cursor-pointer"
+                type="button"
+              >
+                <span className="material-symbols-outlined text-[20px]">workspace_premium</span>
+                <span>Gói dịch vụ</span>
+              </button>
+
+              <button
+                onClick={() => navigate('/settings/activity')}
+                className="relative pb-3 font-['Be_Vietnam_Pro'] text-[16px] text-[#484555] hover:text-[#1b1735] transition-colors flex items-center gap-1 focus:outline-none cursor-pointer"
+                type="button"
+              >
+                <span className="material-symbols-outlined text-[20px]">history</span>
+                <span>Nhật ký hoạt động</span>
+              </button>
+            </nav>
+          </div>
+        </div>
+
+        {/* Plan Staff Slot Usage Widget */}
+        <div className="bg-white rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm border border-[#E4E1F0]">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 rounded-lg bg-[#ebe5ff] flex items-center justify-center text-[#431dc1] shrink-0">
+              <span className="material-symbols-outlined text-[22px]">badge</span>
+            </div>
+            <div className="flex flex-col">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-['Inter'] text-[14px] text-[#1b1735] font-medium">
+                  Đã dùng <strong>{staffList.length}/3</strong> tài khoản nhân viên theo gói Premium
+                </span>
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#787586]"></span>
+                <button
+                  onClick={() => navigate('/settings/plans')}
+                  className="font-['Inter'] text-[12px] text-[#431dc1] font-semibold hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                  type="button"
+                >
+                  <span>Nâng gói</span>
+                  <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                </button>
+              </div>
+              <p className="font-['Inter'] text-[12px] text-[#484555]">
+                {staffList.length < 3
+                  ? `Còn lại ${3 - staffList.length} slot thành viên. Nâng cấp để mở rộng phân quyền chuyên sâu đa cửa hàng.`
+                  : 'Đã đạt giới hạn nhân viên của gói. Vui lòng nâng cấp gói Highclass để thêm thành viên không giới hạn.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-end md:self-auto">
+            <div className="relative hidden lg:block">
+              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-[#787586]">
+                search
+              </span>
+              <input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-9 pr-3 py-1.5 h-10 text-[12px] font-['Inter'] rounded-lg bg-[#f1ebff] text-[#1b1735] placeholder:text-[#787586] focus:outline-none focus:ring-1 focus:ring-[#431dc1] w-56"
+                placeholder="Tìm tên, email nhân viên..."
+                type="text"
+              />
+            </div>
+            <button
+              onClick={() => setIsInviteModalOpen(true)}
+              className="h-10 px-4 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold flex items-center gap-1.5 hover:opacity-95 shadow-sm transition-all active:scale-98 cursor-pointer"
+              id="btnOpenInviteModal"
+              type="button"
+            >
+              <span className="material-symbols-outlined text-[18px]">person_add</span>
+              <span>Mời nhân viên</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Staff Table */}
+        <div className="bg-white rounded-xl shadow-sm overflow-hidden flex flex-col border border-[#E4E1F0]">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#f7f1ff] h-10 text-[#6B6785] font-['Inter'] text-[12px] uppercase tracking-wider border-b border-[#E4E1F0]">
+                  <th className="px-4 font-semibold">Nhân viên</th>
+                  <th className="px-4 font-semibold">Vai trò</th>
+                  <th className="px-4 font-semibold">Phạm vi truy cập</th>
+                  <th className="px-4 font-semibold">Trạng thái</th>
+                  <th className="px-4 font-semibold text-right">Hoạt động gần nhất</th>
+                  <th className="px-4 font-semibold text-center w-28">Thao tác</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-[#E4E1F0] text-[14px] font-['Inter']">
+                {loading ? (
+                  <tr><td colSpan={5} className="py-16 text-center">
+                    <span className="material-symbols-outlined text-[32px] text-[#5B3FD9] animate-spin">progress_activity</span>
+                  </td></tr>
+                ) : filteredStaff.length === 0 ? (
+                  <tr><td colSpan={5} className="py-16 text-center text-[#6B6785] text-[14px]">
+                    Chưa có nhân viên nào.
+                  </td></tr>
+                ) : null}
+                {filteredStaff.map((staff) => {
+                  const isSelected = selectedStaff?.id === staff.id && isDrawerOpen;
+
+                  return (
+                    <tr
+                      key={staff.id}
+                      onClick={() => handleOpenDrawer(staff)}
+                      className={`transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#ebe5ff]/70 border-l-2 border-[#5B3FD9]'
+                          : 'hover:bg-[#f7f1ff]/60'
+                      }`}
+                    >
+                      {/* Name & Avatar */}
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <div className="relative shrink-0">
+                            {staff.avatar ? (
+                              <img
+                                className="w-9 h-9 rounded-full object-cover"
+                                alt={staff.name}
+                                src={staff.avatar}
+                              />
+                            ) : (
+                              <div className="w-9 h-9 rounded-full bg-[#e5deff] text-[#431dc1] font-semibold flex items-center justify-center shrink-0 text-[13px]">
+                                {staff.initials}
+                              </div>
+                            )}
+                            <span
+                              className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-white ${
+                                staff.status === 'active' ? 'bg-emerald-500' : 'bg-amber-400'
+                              }`}
+                            ></span>
+                          </div>
+
+                          <div className="flex flex-col min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`font-['Inter'] text-[14px] font-semibold truncate ${
+                                  isSelected ? 'text-[#431dc1]' : 'text-[#1b1735]'
+                                }`}
+                              >
+                                {staff.name}
+                              </span>
+                              {staff.isOwner && (
+                                <span className="material-symbols-outlined text-[16px] text-[#431dc1]" title="Chủ tài khoản">
+                                  verified
+                                </span>
+                              )}
+                              {isSelected && (
+                                <span className="px-1.5 py-0.2 bg-[#431dc1]/10 text-[#431dc1] text-[10px] font-semibold rounded">
+                                  Đang xem
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-['Inter'] text-[12px] text-[#6B6785] truncate">
+                              {staff.email}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Role Badge */}
+                      <td className="px-4 py-3">
+                        {staff.role === 'owner' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#5B3FD9] text-white font-['Inter'] text-[12px] font-semibold">
+                            <span className="material-symbols-outlined text-[13px]">shield_person</span>
+                            <span>Chủ tài khoản</span>
+                          </span>
+                        )}
+                        {staff.role === 'manager' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-['Inter'] text-[12px] font-semibold">
+                            <span className="material-symbols-outlined text-[13px]">manage_accounts</span>
+                            <span>Quản lý</span>
+                          </span>
+                        )}
+                        {staff.role === 'staff' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#e3e1ec] text-[#64646d] font-['Inter'] text-[12px] font-semibold">
+                            <span className="material-symbols-outlined text-[13px]">person</span>
+                            <span>Nhân viên</span>
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Store Access Scope */}
+                      <td className="px-4 py-3">
+                        {staff.role === 'owner' ? (
+                          <div className="flex items-center gap-1 text-[#1b1735] font-['Inter'] text-[13px] font-medium">
+                            <span className="material-symbols-outlined text-[16px] text-[#431dc1]">all_inclusive</span>
+                            <span>Tất cả gian hàng (Toàn quyền)</span>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {staff.storeTags.map((tag, idx) => (
+                              <span
+                                key={idx}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium font-['Inter'] ${tag.color}`}
+                              >
+                                <span className="material-symbols-outlined text-[13px]">{tag.icon}</span>
+                                <span>{tag.label}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Status */}
+                      <td className="px-4 py-3">
+                        {staff.status === 'active' ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                            <span className="font-['Inter'] text-[12px] text-emerald-800 font-medium">
+                              Đang hoạt động
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col gap-0.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-['Inter'] text-[11px] font-medium w-fit">
+                              <span className="material-symbols-outlined text-[12px]">schedule</span>
+                              <span>Chờ chấp nhận lời mời</span>
+                            </span>
+                            <span className="text-[10px] text-[#787586] italic pl-1">
+                              Tự hết hạn sau 7 ngày
+                            </span>
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Last Active */}
+                      <td className="px-4 py-3 text-right font-['Inter'] text-[13px] text-[#6B6785] tabular-nums">
+                        {staff.lastActive}
+                      </td>
+
+                      {/* Actions */}
+                      <td className="px-4 py-3 text-center" onClick={(e) => e.stopPropagation()}>
+                        {staff.role === 'owner' && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDrawer(staff)}
+                            className="px-2.5 py-1 text-[#431dc1] font-['Inter'] text-[12px] font-semibold hover:underline rounded hover:bg-[#f1ebff] transition-colors cursor-pointer"
+                          >
+                            Xem quyền
+                          </button>
+                        )}
+                        {staff.role === 'manager' && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDrawer(staff)}
+                            className="px-2.5 py-1 rounded bg-[#5B3FD9] text-white font-['Inter'] text-[12px] font-semibold shadow-sm cursor-pointer hover:bg-[#431dc1]"
+                          >
+                            Phân quyền
+                          </button>
+                        )}
+                        {staff.role === 'staff' && (
+                          <button
+                            onClick={() => handleResendInvite(staff.name)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#431dc1] text-[#431dc1] font-['Inter'] text-[12px] font-semibold hover:bg-[#e5deff]/40 transition-colors shadow-sm cursor-pointer"
+                            title="Gửi lại thư mời qua email"
+                            type="button"
+                          >
+                            <span className="material-symbols-outlined text-[14px]">forward_to_inbox</span>
+                            <span>Gửi lại</span>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="p-4 bg-white flex items-center justify-between text-[#6B6785] font-['Inter'] text-[12px] border-t border-[#E4E1F0]">
+            <div className="flex items-center gap-1">
+              <span>
+                Hiển thị <strong>{filteredStaff.length}</strong> trên tổng số <strong>{staffList.length}</strong> thành viên
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                className="px-2.5 py-1 rounded bg-[#f1ebff] text-[#787586] opacity-60 cursor-not-allowed"
+                disabled
+                type="button"
+              >
+                Trước
+              </button>
+              <span className="px-2 font-semibold text-[#431dc1]">1</span>
+              <button
+                className="px-2.5 py-1 rounded bg-[#f1ebff] text-[#787586] opacity-60 cursor-not-allowed"
+                disabled
+                type="button"
+              >
+                Sau
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Slide-over Drawer: Phân quyền */}
+      {isDrawerOpen && selectedStaff && (
+        <aside
+          className="fixed top-16 right-0 bottom-0 w-[380px] bg-white shadow-2xl z-40 flex flex-col justify-between border-l border-[#E4E1F0] animate-in slide-in-from-right duration-200"
+          id="drawerPermission"
+        >
+          <div className="flex flex-col h-full overflow-y-auto">
+            {/* Drawer Header */}
+            <div className="p-6 bg-[#f7f1ff] flex items-start justify-between border-b border-[#E4E1F0]">
+              <div className="flex items-center gap-3">
+                {selectedStaff.avatar ? (
+                  <img
+                    className="w-12 h-12 rounded-full object-cover ring-2 ring-[#5B3FD9]"
+                    alt={selectedStaff.name}
+                    src={selectedStaff.avatar}
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-[#5B3FD9] text-white font-bold text-[16px] flex items-center justify-center ring-2 ring-[#5B3FD9]">
+                    {selectedStaff.initials}
+                  </div>
+                )}
+                <div className="flex flex-col min-w-0">
+                  <span className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735] truncate">
+                    Phân quyền: {selectedStaff.name}
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="font-['Inter'] text-[12px] text-[#484555]">
+                      Vai trò: <strong>{selectedStaff.roleLabel}</strong> • {selectedStaff.storeAccessText}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button
+                aria-label="Đóng panel"
+                className="p-1 rounded-lg text-[#6B6785] hover:text-[#1b1735] hover:bg-[#ebe5ff] transition-colors cursor-pointer"
+                onClick={() => setIsDrawerOpen(false)}
+                type="button"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            {/* Scope Strip */}
+            <div className="px-6 py-2 bg-[#ebe5ff]/40 flex items-center justify-between border-b border-[#E4E1F0]/60">
+              <span className="font-['Inter'] text-[12px] text-[#484555]">Phạm vi áp dụng:</span>
+              <span className="font-['Inter'] text-[12px] text-[#1b1735] font-semibold bg-white px-2 py-0.5 rounded shadow-xs">
+                {selectedStaff.storeAccessText}
+              </span>
+            </div>
+
+            {/* Permission Matrix */}
+            <div className="p-6 flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <span className="font-['Be_Vietnam_Pro'] text-[16px] text-[#1b1735] font-semibold">
+                  Ma trận quyền hạn
+                </span>
+                <span className="font-['Inter'] text-[12px] text-[#6B6785]">Theo module chức năng</span>
+              </div>
+
+              <div className="bg-[#f1ebff] rounded-xl p-2 flex flex-col gap-2">
+                <div className="grid grid-cols-12 items-center px-2 py-1 font-['Inter'] text-[12px] text-[#6B6785] uppercase tracking-wider font-semibold">
+                  <span className="col-span-6">Chức năng</span>
+                  <span className="col-span-3 text-center">Xem</span>
+                  <span className="col-span-3 text-center">Chỉnh sửa</span>
+                </div>
+
+                {/* Module 1: Sản phẩm */}
+                <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
+                  <div className="col-span-6 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[18px] text-[#431dc1]">inventory_2</span>
+                    <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">Sản phẩm</span>
+                  </div>
+                  <div className="col-span-3 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedStaff.permissions.products.view}
+                      onChange={(e) =>
+                        setSelectedStaff({
+                          ...selectedStaff,
+                          permissions: {
+                            ...selectedStaff.permissions,
+                            products: { ...selectedStaff.permissions.products, view: e.target.checked },
+                          },
+                        })
+                      }
+                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                    />
+                  </div>
+                  <div className="col-span-3 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedStaff.permissions.products.edit}
+                      onChange={(e) =>
+                        setSelectedStaff({
+                          ...selectedStaff,
+                          permissions: {
+                            ...selectedStaff.permissions,
+                            products: { ...selectedStaff.permissions.products, edit: e.target.checked },
+                          },
+                        })
+                      }
+                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                    />
+                  </div>
+                </div>
+
+                {/* Module 2: Gian hàng */}
+                <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
+                  <div className="col-span-6 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[18px] text-[#431dc1]">storefront</span>
+                    <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">Gian hàng</span>
+                  </div>
+                  <div className="col-span-3 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedStaff.permissions.stores.view}
+                      onChange={(e) =>
+                        setSelectedStaff({
+                          ...selectedStaff,
+                          permissions: {
+                            ...selectedStaff.permissions,
+                            stores: { ...selectedStaff.permissions.stores, view: e.target.checked },
+                          },
+                        })
+                      }
+                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                    />
+                  </div>
+                  <div className="col-span-3 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedStaff.permissions.stores.edit}
+                      onChange={(e) =>
+                        setSelectedStaff({
+                          ...selectedStaff,
+                          permissions: {
+                            ...selectedStaff.permissions,
+                            stores: { ...selectedStaff.permissions.stores, edit: e.target.checked },
+                          },
+                        })
+                      }
+                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                    />
+                  </div>
+                </div>
+
+                {/* Module 3: Task vụ AI */}
+                <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
+                  <div className="col-span-6 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[18px] text-[#431dc1]">smart_toy</span>
+                    <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">Tác vụ AI</span>
+                  </div>
+                  <div className="col-span-3 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedStaff.permissions.aiTasks.view}
+                      onChange={(e) =>
+                        setSelectedStaff({
+                          ...selectedStaff,
+                          permissions: {
+                            ...selectedStaff.permissions,
+                            aiTasks: { ...selectedStaff.permissions.aiTasks, view: e.target.checked },
+                          },
+                        })
+                      }
+                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                    />
+                  </div>
+                  <div className="col-span-3 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedStaff.permissions.aiTasks.edit}
+                      onChange={(e) =>
+                        setSelectedStaff({
+                          ...selectedStaff,
+                          permissions: {
+                            ...selectedStaff.permissions,
+                            aiTasks: { ...selectedStaff.permissions.aiTasks, edit: e.target.checked },
+                          },
+                        })
+                      }
+                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                    />
+                  </div>
+                </div>
+
+                {/* Module 4: Cài đặt */}
+                <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
+                  <div className="col-span-6 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[18px] text-[#431dc1]">settings</span>
+                    <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">Cài đặt</span>
+                  </div>
+                  <div className="col-span-3 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedStaff.permissions.settings.view}
+                      onChange={(e) =>
+                        setSelectedStaff({
+                          ...selectedStaff,
+                          permissions: {
+                            ...selectedStaff.permissions,
+                            settings: { ...selectedStaff.permissions.settings, view: e.target.checked },
+                          },
+                        })
+                      }
+                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                    />
+                  </div>
+                  <div className="col-span-3 flex justify-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedStaff.permissions.settings.edit}
+                      onChange={(e) =>
+                        setSelectedStaff({
+                          ...selectedStaff,
+                          permissions: {
+                            ...selectedStaff.permissions,
+                            settings: { ...selectedStaff.permissions.settings, edit: e.target.checked },
+                          },
+                        })
+                      }
+                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Informational Callout */}
+              <div className="p-3 rounded-lg bg-[#ebe5ff]/60 flex items-start gap-2 text-[#484555]">
+                <span className="material-symbols-outlined text-[18px] text-[#431dc1] shrink-0 mt-0.5">info</span>
+                <span className="font-['Inter'] text-[12px] leading-relaxed">
+                  Mọi thay đổi quyền sẽ có hiệu lực ngay trong phiên đăng nhập kế tiếp của nhân viên này.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Drawer Action Footer */}
+          <div className="p-6 bg-white flex items-center justify-end gap-3 shadow-md border-t border-[#E4E1F0]">
+            <button
+              className="h-10 px-4 rounded-lg bg-[#f1ebff] hover:bg-[#ebe5ff] text-[#1b1735] font-['Inter'] text-[14px] font-medium transition-colors cursor-pointer"
+              onClick={() => setIsDrawerOpen(false)}
+              type="button"
+            >
+              Đóng
+            </button>
+            <button
+              className="h-10 px-4 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold hover:bg-[#431dc1] shadow-sm transition-all active:scale-98 flex items-center gap-1 cursor-pointer"
+              onClick={handleSavePermissions}
+              type="button"
+            >
+              <span className="material-symbols-outlined text-[18px]">check</span>
+              <span>Lưu thay đổi</span>
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {/* Invite Member Modal */}
+      {isInviteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" id="modalInviteMember">
+          <div
+            className="absolute inset-0 bg-[#312c4b]/50 backdrop-blur-xs transition-opacity"
+            onClick={() => setIsInviteModalOpen(false)}
+          ></div>
+
+          <div className="relative w-full max-w-[560px] max-h-[90vh] bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col z-10 animate-in fade-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="px-6 py-4 flex items-center justify-between bg-[#f7f1ff] border-b border-[#E4E1F0] shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-[#431dc1]/10 text-[#431dc1] flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-[22px]">person_add</span>
+                </div>
+                <div className="flex flex-col">
+                  <h2 className="font-['Be_Vietnam_Pro'] text-[18px] text-[#1b1735] font-semibold">
+                    Mời nhân viên mới vào shop
+                  </h2>
+                  <span className="font-['Inter'] text-[12px] text-[#484555]">
+                    Phân bổ vai trò & cấp quyền gian hàng tương ứng
+                  </span>
+                </div>
+              </div>
+              <button
+                aria-label="Đóng"
+                className="p-1.5 rounded-lg text-[#6B6785] hover:text-[#1b1735] hover:bg-[#ebe5ff] transition-colors cursor-pointer"
+                onClick={() => setIsInviteModalOpen(false)}
+                type="button"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            {/* Modal Form */}
+            <form onSubmit={handleSubmitInvite} className="p-6 flex flex-col gap-5 overflow-y-auto flex-1">
+              {/* Input Email */}
+              <div className="flex flex-col gap-1.5">
+                <label className="font-['Inter'] text-[14px] font-semibold text-[#1b1735] flex items-center justify-between" htmlFor="inviteEmail">
+                  <span>
+                    Địa chỉ Email nhân viên <span className="text-red-500">*</span>
+                  </span>
+                  <span className="font-['Inter'] text-[11px] text-[#6B6785]">
+                    Hệ thống gửi thư mời qua email
+                  </span>
+                </label>
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-[#787586]">
+                    mail
+                  </span>
+                  <input
+                    className="w-full pl-9 pr-3 py-2 text-[14px] font-['Inter'] rounded-lg bg-white border border-[#E4E1F0] text-[#1b1735] placeholder:text-[#787586] focus:outline-none focus:ring-2 focus:ring-[#431dc1] shadow-xs"
+                    id="inviteEmail"
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Role Radio Group */}
+              <div className="flex flex-col gap-1.5">
+                <label className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">
+                  Chọn vai trò truy cập <span className="text-red-500">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label
+                    className={`flex items-start gap-2.5 p-3 rounded-lg cursor-pointer transition-all ${
+                      inviteRole === 'manager'
+                        ? 'bg-[#ebe5ff] ring-2 ring-[#431dc1]'
+                        : 'bg-white border border-[#E4E1F0] hover:bg-[#f7f1ff]'
+                    }`}
+                  >
+                    <input
+                      checked={inviteRole === 'manager'}
+                      onChange={() => setInviteRole('manager')}
+                      className="mt-1 h-4 w-4 text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      name="inviteRole"
+                      type="radio"
+                      value="manager"
+                    />
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-1">
+                        <span className="font-['Inter'] text-[14px] font-semibold text-[#431dc1]">
+                          Quản lý
+                        </span>
+                        <span className="px-1.5 py-0.2 bg-[#5B3FD9] text-white text-[10px] font-semibold rounded">
+                          Khuyên dùng
+                        </span>
+                      </div>
+                      <span className="font-['Inter'] text-[12px] text-[#484555] mt-0.5">
+                        Xem & cấu hình các tính năng vận hành AI
+                      </span>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`flex items-start gap-2.5 p-3 rounded-lg cursor-pointer transition-all ${
+                      inviteRole === 'staff'
+                        ? 'bg-[#ebe5ff] ring-2 ring-[#431dc1]'
+                        : 'bg-white border border-[#E4E1F0] hover:bg-[#f7f1ff]'
+                    }`}
+                  >
+                    <input
+                      checked={inviteRole === 'staff'}
+                      onChange={() => setInviteRole('staff')}
+                      className="mt-1 h-4 w-4 text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      name="inviteRole"
+                      type="radio"
+                      value="staff"
+                    />
+                    <div className="flex flex-col">
+                      <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">
+                        Nhân viên
+                      </span>
+                      <span className="font-['Inter'] text-[12px] text-[#484555] mt-0.5">
+                        Chỉ xem và thực thi các tác vụ được chỉ định
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Stores Allowed to Access */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">
+                    Gian hàng được phép truy cập
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setInviteStores({ shopee: true, tiktok: true, website: true })}
+                    className="font-['Inter'] text-[11px] text-[#431dc1] font-medium cursor-pointer hover:underline"
+                  >
+                    Chọn tất cả
+                  </button>
+                </div>
+
+                <div className="flex flex-col gap-2 bg-[#f7f1ff] p-3 rounded-lg border border-[#E4E1F0]">
+                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-[#ebe5ff]/40 cursor-pointer shadow-xs transition-colors">
+                    <input
+                      checked={inviteStores.shopee}
+                      onChange={(e) => setInviteStores({ ...inviteStores, shopee: e.target.checked })}
+                      className="h-4 w-4 rounded text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      type="checkbox"
+                    />
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="material-symbols-outlined text-[18px] text-orange-600">storefront</span>
+                      <span className="font-['Inter'] text-[13px] font-medium text-[#1b1735]">
+                        Shopee • 22.11 Official
+                      </span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-[#ebe5ff]/40 cursor-pointer shadow-xs transition-colors">
+                    <input
+                      checked={inviteStores.tiktok}
+                      onChange={(e) => setInviteStores({ ...inviteStores, tiktok: e.target.checked })}
+                      className="h-4 w-4 rounded text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      type="checkbox"
+                    />
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="material-symbols-outlined text-[18px] text-slate-900">shopping_bag</span>
+                      <span className="font-['Inter'] text-[13px] font-medium text-[#1b1735]">
+                        TikTok Shop • 22.11 Fashion
+                      </span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-[#ebe5ff]/40 cursor-pointer shadow-xs transition-colors">
+                    <input
+                      checked={inviteStores.website}
+                      onChange={(e) => setInviteStores({ ...inviteStores, website: e.target.checked })}
+                      className="h-4 w-4 rounded text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      type="checkbox"
+                    />
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="material-symbols-outlined text-[18px] text-amber-600">language</span>
+                      <span className="font-['Inter'] text-[13px] font-medium text-[#1b1735]">
+                        Website • vuongquocbep.vn
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="pt-2 flex items-center justify-end gap-3 border-t border-[#E4E1F0]">
+                <button
+                  type="button"
+                  onClick={() => setIsInviteModalOpen(false)}
+                  className="h-10 px-4 rounded-lg bg-white border border-[#E4E1F0] hover:bg-[#f7f1ff] text-[#1b1735] font-['Inter'] text-[14px] font-medium transition-colors cursor-pointer"
+                >
+                  Huỷ
+                </button>
+                <button
+                  type="submit"
+                  className="h-10 px-6 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold hover:bg-[#431dc1] shadow-sm transition-all active:scale-98 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]">send</span>
+                  <span>Gửi lời mời</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,6 @@
+{
+  "name": "OmniSeller",
+  "description": "AI Commerce OS - Quản lý bán hàng đa kênh thông minh hơn với AI cho Shopee, TikTok Shop và Website.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

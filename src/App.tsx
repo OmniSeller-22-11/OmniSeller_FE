@@ -1,0 +1,49 @@
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './contexts/AuthContext';
+import { ProtectedRoute } from './components/shared/ProtectedRoute';
+import { DashboardLayout } from './components/layout/DashboardLayout';
+
+import { RegisterScreen } from './screens/RegisterScreen';
+import { LoginScreen } from './screens/LoginScreen';
+import { OnboardingPlanScreen } from './screens/OnboardingPlanScreen';
+import { OnboardingConnectScreen } from './screens/OnboardingConnectScreen';
+import { SettingsPlansScreen } from './screens/SettingsPlansScreen';
+import { SettingsStaffScreen } from './screens/SettingsStaffScreen';
+import { SettingsActivityScreen } from './screens/SettingsActivityScreen';
+import { StoresScreen } from './screens/StoresScreen';
+import { OverviewScreen } from './screens/OverviewScreen';
+import { ProductsScreen } from './screens/ProductsScreen';
+import { AiTasksScreen } from './screens/AiTasksScreen';
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <div className="min-h-screen bg-[#fdf8ff] text-[#1b1735] font-['Inter',sans-serif] selection:bg-[#5b3fd9] selection:text-white">
+          <Routes>
+            <Route path="/login" element={<LoginScreen />} />
+            <Route path="/register" element={<RegisterScreen />} />
+
+            <Route element={<ProtectedRoute />}>
+              <Route path="/onboarding/plan" element={<OnboardingPlanScreen />} />
+              <Route path="/onboarding/connect" element={<OnboardingConnectScreen />} />
+
+              <Route element={<DashboardLayout />}>
+                <Route path="/overview" element={<OverviewScreen />} />
+                <Route path="/products" element={<ProductsScreen />} />
+                <Route path="/stores" element={<StoresScreen />} />
+                <Route path="/ai-tasks" element={<AiTasksScreen />} />
+                <Route path="/settings/plans" element={<SettingsPlansScreen />} />
+                <Route path="/settings/staff" element={<SettingsStaffScreen />} />
+                <Route path="/settings/activity" element={<SettingsActivityScreen />} />
+              </Route>
+            </Route>
+
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </div>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
