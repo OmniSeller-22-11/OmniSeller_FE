@@ -81,6 +81,27 @@ export const AiTasksScreen: React.FC = () => {
           </div>
         </div>
 
+        {/* Task Hub Navigation */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          {[
+            { icon: 'calculate', label: 'Lợi nhuận P&L', desc: 'Waterfall theo sàn', route: '/pricing', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+            { icon: 'campaign', label: 'Quảng cáo', desc: 'ROAS & chiến dịch', route: '/ads', color: 'text-blue-700 bg-blue-50 border-blue-200' },
+            { icon: 'loyalty', label: 'Khuyến mãi', desc: 'Voucher & giảm giá', route: '/promotions', color: 'text-amber-700 bg-amber-50 border-amber-200' },
+            { icon: 'verified', label: 'Kiểm tra nội dung', desc: 'Quét tuân thủ sàn', route: '/content-check', color: 'text-purple-700 bg-purple-50 border-purple-200' },
+            { icon: 'bar_chart', label: 'Báo cáo', desc: 'GMV, đơn, lợi nhuận', route: '/report', color: 'text-rose-700 bg-rose-50 border-rose-200' },
+          ].map(item => (
+            <button
+              key={item.route}
+              onClick={() => navigate(item.route)}
+              className={`p-3.5 rounded-xl border ${item.color} flex flex-col items-start gap-1.5 hover:shadow-md transition-all cursor-pointer text-left`}
+            >
+              <span className="material-symbols-outlined text-[22px]">{item.icon}</span>
+              <span className="font-['Be_Vietnam_Pro'] text-[13px] font-bold">{item.label}</span>
+              <span className="text-[11px] opacity-70">{item.desc}</span>
+            </button>
+          ))}
+        </div>
+
         {/* AI Tabs */}
         <div className="flex items-center gap-2 bg-[#f1ebff] p-1.5 rounded-xl w-fit">
           <button

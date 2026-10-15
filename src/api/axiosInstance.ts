@@ -1,13 +1,24 @@
 import axios from 'axios';
-import { getAccessToken, getRefreshToken, setTokens, clearTokens } from '../utils/tokenStorage';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api',
   headers: { 'Content-Type': 'application/json' },
+  withCredentials: true,
 });
 
+let accessTokenGetter: () => string | null = () => null;
+let accessTokenSetter: (token: string | null) => void = () => {};
+
+export function setTokenAccessors(
+  getter: () => string | null,
+  setter: (token: string | null) => void
+) {
+  accessTokenGetter = getter;
+  accessTokenSetter = setter;
+}
+
 api.interceptors.request.use((config) => {
-  const token = getAccessToken();
+  const token = accessTokenGetter();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -45,27 +56,20 @@ api.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
-      const refreshToken = getRefreshToken();
-      if (!refreshToken) {
-        clearTokens();
-        window.location.href = '/login';
-        return Promise.reject(error);
-      }
-
       try {
         const { data } = await axios.post(
           `${api.defaults.baseURL}/auth/refresh`,
-          { refreshToken },
-          { headers: { 'Content-Type': 'application/json' } }
+          {},
+          { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
         );
-        const { accessToken, refreshToken: newRefreshToken } = data.data;
-        setTokens(accessToken, newRefreshToken);
-        processQueue(null, accessToken);
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        const newAccessToken = data.data.accessToken;
+        accessTokenSetter(newAccessToken);
+        processQueue(null, newAccessToken);
+        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        clearTokens();
+        accessTokenSetter(null);
         window.location.href = '/login';
         return Promise.reject(refreshError);
       } finally {

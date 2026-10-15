@@ -2,15 +2,18 @@ import api from './axiosInstance';
 
 export interface AuthResponseData {
   accessToken: string;
-  refreshToken: string;
   user: { id: string; email: string; name: string; avatarInitials: string };
   workspace: { id: string; name: string; planCode: string; planName: string };
 }
 
 export interface ApiResponse<T> {
   success: boolean;
+  status: number;
   data: T;
   message: string | null;
+  error: string | null;
+  timestamp: string;
+  path: string | null;
 }
 
 export const authApi = {
@@ -20,8 +23,8 @@ export const authApi = {
   login: (email: string, password: string) =>
     api.post<ApiResponse<AuthResponseData>>('/auth/login', { email, password }),
 
-  refresh: (refreshToken: string) =>
-    api.post<ApiResponse<AuthResponseData>>('/auth/refresh', { refreshToken }),
+  refresh: () =>
+    api.post<ApiResponse<AuthResponseData>>('/auth/refresh', {}, { withCredentials: true }),
 
   logout: () => api.delete<ApiResponse<void>>('/auth/logout'),
 };

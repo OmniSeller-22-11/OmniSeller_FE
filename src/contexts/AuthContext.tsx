@@ -1,9 +1,7 @@
-import React, { createContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useState, useEffect, useCallback, useRef } from 'react';
 import { authApi, AuthResponseData } from '../api/authApi';
-import {
-  getAccessToken, getUser, getWorkspace,
-  setTokens, setUser, setWorkspace, clearTokens,
-} from '../utils/tokenStorage';
+import { setUser, setWorkspace, clearStorage } from '../utils/tokenStorage';
+import { setTokenAccessors } from '../api/axiosInstance';
 
 interface AuthUser {
   id: string;
@@ -24,7 +22,6 @@ interface AuthContextType {
   workspace: AuthWorkspace | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (response: AuthResponseData) => void;
   loginWithCredentials: (email: string, password: string) => Promise<void>;
   registerUser: (data: { email: string; password: string; name: string; workspaceName: string }) => Promise<void>;
   logout: () => Promise<void>;
@@ -35,7 +32,6 @@ export const AuthContext = createContext<AuthContextType>({
   workspace: null,
   isAuthenticated: false,
   isLoading: true,
-  login: () => {},
   loginWithCredentials: async () => {},
   registerUser: async () => {},
   logout: async () => {},
@@ -45,43 +41,55 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUserState] = useState<AuthUser | null>(null);
   const [workspace, setWorkspaceState] = useState<AuthWorkspace | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const accessTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const token = getAccessToken();
-    const savedUser = getUser();
-    const savedWorkspace = getWorkspace();
-    if (token && savedUser && savedWorkspace) {
-      setUserState(savedUser);
-      setWorkspaceState(savedWorkspace);
-    }
-    setIsLoading(false);
+    setTokenAccessors(
+      () => accessTokenRef.current,
+      (token) => { accessTokenRef.current = token; }
+    );
   }, []);
 
-  const login = useCallback((response: AuthResponseData) => {
-    setTokens(response.accessToken, response.refreshToken);
+  const handleAuthResponse = useCallback((response: AuthResponseData) => {
+    accessTokenRef.current = response.accessToken;
     setUser(response.user);
     setWorkspace(response.workspace);
     setUserState(response.user as AuthUser);
     setWorkspaceState(response.workspace as AuthWorkspace);
   }, []);
 
+  useEffect(() => {
+    authApi.refresh()
+      .then(({ data }) => {
+        handleAuthResponse(data.data);
+      })
+      .catch(() => {
+        accessTokenRef.current = null;
+        clearStorage();
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, [handleAuthResponse]);
+
   const loginWithCredentials = useCallback(async (email: string, password: string) => {
     const { data } = await authApi.login(email, password);
-    login(data.data);
-  }, [login]);
+    handleAuthResponse(data.data);
+  }, [handleAuthResponse]);
 
   const registerUser = useCallback(async (registerData: { email: string; password: string; name: string; workspaceName: string }) => {
     const { data } = await authApi.register(registerData);
-    login(data.data);
-  }, [login]);
+    handleAuthResponse(data.data);
+  }, [handleAuthResponse]);
 
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
     } catch {
-      // ignore — clear tokens anyway
+      // ignore
     }
-    clearTokens();
+    accessTokenRef.current = null;
+    clearStorage();
     setUserState(null);
     setWorkspaceState(null);
   }, []);
@@ -93,7 +101,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         workspace,
         isAuthenticated: !!user,
         isLoading,
-        login,
         loginWithCredentials,
         registerUser,
         logout,

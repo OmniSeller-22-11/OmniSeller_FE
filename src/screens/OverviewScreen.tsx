@@ -1,8 +1,46 @@
-import React from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AuthContext } from '../contexts/AuthContext';
+import { aiApi, type AiReminderResponse } from '../api/aiApi';
+
+const severityConfig: Record<string, { icon: string; color: string; bg: string; border: string }> = {
+  critical: { icon: 'error', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
+  warning: { icon: 'warning', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
+  info: { icon: 'info', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
+};
 
 export const OverviewScreen: React.FC = () => {
   const navigate = useNavigate();
+  const { workspace } = useContext(AuthContext);
+  const [reminders, setReminders] = useState<AiReminderResponse[]>([]);
+  const [dismissingId, setDismissingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!workspace) return;
+    aiApi.getReminders(workspace.id)
+      .then(res => setReminders(res.data.data))
+      .catch(() => {});
+  }, [workspace]);
+
+  const handleDismiss = async (id: string) => {
+    setDismissingId(id);
+    try {
+      await aiApi.dismissReminder(id);
+      setReminders(prev => prev.filter(r => r.id !== id));
+    } catch { /* silent */ }
+    setDismissingId(null);
+  };
+
+  const handleReminderAction = (reminder: AiReminderResponse) => {
+    if (reminder.reminderType === 'stock_low' && reminder.targetProductId) {
+      navigate(`/products/${reminder.targetProductId}/edit`);
+    } else if (reminder.reminderType === 'ads_below_breakeven') {
+      navigate('/pricing');
+    } else if (reminder.reminderType === 'missing_keywords') {
+      navigate('/products');
+    }
+  };
+
   return (
     <div className="w-full min-h-screen bg-[#fdf8ff] pb-16">
       <div className="px-6 py-6 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
@@ -38,6 +76,71 @@ export const OverviewScreen: React.FC = () => {
               <span>Tác vụ AI (3 mới)</span>
             </button>
           </div>
+        </div>
+
+        {/* AI Reminders Section */}
+        <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs">
+          <div className="flex items-center justify-between pb-4 border-b border-[#E4E1F0]">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-[#5B3FD9] text-white flex items-center justify-center">
+                <span className="material-symbols-outlined text-[17px]">notifications_active</span>
+              </div>
+              <h3 className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735]">
+                AI nhắc việc
+              </h3>
+              {reminders.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#5B3FD9] text-white text-[11px] font-bold min-w-[20px] text-center">
+                  {reminders.length}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {reminders.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <span className="material-symbols-outlined text-[40px] text-[#E4E1F0] mb-2">task_alt</span>
+              <p className="font-['Inter'] text-[14px] text-[#6B6785]">
+                Không có việc nào cần chú ý
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#E4E1F0]/60">
+              {reminders.map(reminder => {
+                const cfg = severityConfig[reminder.severity] ?? severityConfig.info;
+                return (
+                  <div key={reminder.id} className="py-3 flex items-start gap-3 first:pt-4">
+                    <div className={`w-8 h-8 rounded-lg ${cfg.bg} ${cfg.border} border flex items-center justify-center shrink-0 mt-0.5`}>
+                      <span className={`material-symbols-outlined text-[18px] ${cfg.color}`}>{cfg.icon}</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-['Inter'] text-[13px] font-semibold text-[#1b1735]">{reminder.title}</p>
+                      {reminder.subtitle && (
+                        <p className="font-['Inter'] text-[12px] text-[#6B6785] mt-0.5">{reminder.subtitle}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {reminder.actionLabel && (
+                        <button
+                          onClick={() => handleReminderAction(reminder)}
+                          className="h-8 px-3 rounded-lg bg-[#f1ebff] text-[#431dc1] font-['Inter'] text-[12px] font-semibold hover:bg-[#ebe5ff] transition-colors"
+                        >
+                          {reminder.actionLabel}
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleDismiss(reminder.id)}
+                        disabled={dismissingId === reminder.id}
+                        className="w-8 h-8 rounded-lg text-[#6B6785] hover:text-[#1b1735] hover:bg-[#f1ebff] flex items-center justify-center transition-colors disabled:opacity-50"
+                        title="Bỏ qua"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">close</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* 4 KPI Metrics */}

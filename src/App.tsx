@@ -14,7 +14,13 @@ import { SettingsActivityScreen } from './screens/SettingsActivityScreen';
 import { StoresScreen } from './screens/StoresScreen';
 import { OverviewScreen } from './screens/OverviewScreen';
 import { ProductsScreen } from './screens/ProductsScreen';
+import { ProductEditScreen } from './screens/ProductEditScreen';
 import { AiTasksScreen } from './screens/AiTasksScreen';
+import { PricingScreen } from './screens/PricingScreen';
+import { AdsScreen } from './screens/AdsScreen';
+import { ReportScreen } from './screens/ReportScreen';
+import { PromotionScreen } from './screens/PromotionScreen';
+import { ContentCheckScreen } from './screens/ContentCheckScreen';
 
 export default function App() {
   return (
@@ -32,8 +38,14 @@ export default function App() {
               <Route element={<DashboardLayout />}>
                 <Route path="/overview" element={<OverviewScreen />} />
                 <Route path="/products" element={<ProductsScreen />} />
+                <Route path="/products/:productId/edit" element={<ProductEditScreen />} />
                 <Route path="/stores" element={<StoresScreen />} />
                 <Route path="/ai-tasks" element={<AiTasksScreen />} />
+                <Route path="/pricing" element={<PricingScreen />} />
+                <Route path="/ads" element={<AdsScreen />} />
+                <Route path="/report" element={<ReportScreen />} />
+                <Route path="/promotions" element={<PromotionScreen />} />
+                <Route path="/content-check" element={<ContentCheckScreen />} />
                 <Route path="/settings/plans" element={<SettingsPlansScreen />} />
                 <Route path="/settings/staff" element={<SettingsStaffScreen />} />
                 <Route path="/settings/activity" element={<SettingsActivityScreen />} />

@@ -112,6 +112,79 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </span>
             </button>
           </nav>
+
+          {/* Flow B Section */}
+          <div className="px-2 pb-2 pt-3 mt-2">
+            <span className="font-['Inter'] text-[11px] uppercase tracking-wider text-[#6B6785]/80 font-semibold">
+              Phân tích
+            </span>
+          </div>
+          <nav className="space-y-1 px-3">
+            <button
+              onClick={() => onNavigate('pricing')}
+              type="button"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-['Inter'] text-[14px] text-left ${
+                currentRoute === 'pricing'
+                  ? 'bg-[#5b3fd9] text-white font-semibold shadow-xs'
+                  : 'text-[#484555] hover:bg-[#ebe5ff] hover:text-[#1b1735]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">calculate</span>
+              <span>Lợi nhuận P&L</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate('ads')}
+              type="button"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-['Inter'] text-[14px] text-left ${
+                currentRoute === 'ads'
+                  ? 'bg-[#5b3fd9] text-white font-semibold shadow-xs'
+                  : 'text-[#484555] hover:bg-[#ebe5ff] hover:text-[#1b1735]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">campaign</span>
+              <span>Quảng cáo</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate('promotions')}
+              type="button"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-['Inter'] text-[14px] text-left ${
+                currentRoute === 'promotions'
+                  ? 'bg-[#5b3fd9] text-white font-semibold shadow-xs'
+                  : 'text-[#484555] hover:bg-[#ebe5ff] hover:text-[#1b1735]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">sell</span>
+              <span>Khuyến mãi</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate('content-check')}
+              type="button"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-['Inter'] text-[14px] text-left ${
+                currentRoute === 'content-check'
+                  ? 'bg-[#5b3fd9] text-white font-semibold shadow-xs'
+                  : 'text-[#484555] hover:bg-[#ebe5ff] hover:text-[#1b1735]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">verified</span>
+              <span>Kiểm tra nội dung</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate('report')}
+              type="button"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-['Inter'] text-[14px] text-left ${
+                currentRoute === 'report'
+                  ? 'bg-[#5b3fd9] text-white font-semibold shadow-xs'
+                  : 'text-[#484555] hover:bg-[#ebe5ff] hover:text-[#1b1735]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">analytics</span>
+              <span>Báo cáo</span>
+            </button>
+          </nav>
         </div>
       </div>
 
