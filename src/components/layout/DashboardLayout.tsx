@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Sidebar } from '../Sidebar';
 import { Header } from '../Header';
 
@@ -39,6 +40,7 @@ export const DashboardLayout: React.FC = () => {
   const [isQuickSyncing, setIsQuickSyncing] = useState(false);
   const [syncToast, setSyncToast] = useState(false);
 
+  const shouldReduceMotion = useReducedMotion();
   const currentRoute = pathToRoute[location.pathname] || 'overview';
 
   const handleNavigate = (route: string) => {
@@ -74,7 +76,17 @@ export const DashboardLayout: React.FC = () => {
           showSearchBar={currentRoute === 'stores' || currentRoute === 'products'}
         />
         <main className="w-full pt-16 min-h-screen bg-surface">
-          <Outlet />
+          <AnimatePresence mode="wait">
+              <motion.div
+                key={location.pathname}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+              >
+                <Outlet />
+              </motion.div>
+            </AnimatePresence>
         </main>
       </div>
     </div>

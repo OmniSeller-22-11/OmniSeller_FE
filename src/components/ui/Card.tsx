@@ -1,8 +1,9 @@
 import React from 'react';
+import { motion, useReducedMotion, type HTMLMotionProps } from 'motion/react';
 
 type CardVariant = 'elevated' | 'outlined' | 'filled';
 
-interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+interface CardProps extends HTMLMotionProps<'div'> {
   variant?: CardVariant;
   padding?: 'none' | 'sm' | 'md' | 'lg';
   hoverable?: boolean;
@@ -29,18 +30,22 @@ export const Card: React.FC<CardProps> = ({
   className = '',
   ...props
 }) => {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
-    <div
+    <motion.div
       className={`
-        rounded-[var(--radius-lg)] transition-all duration-150
+        rounded-[var(--radius-lg)] transition-shadow duration-150
         ${variantClasses[variant]}
         ${paddingClasses[padding]}
-        ${hoverable ? 'hover:shadow-md hover:-translate-y-0.5 cursor-pointer' : ''}
+        ${hoverable ? 'hover:shadow-md cursor-pointer' : ''}
         ${className}
       `.trim()}
+      whileHover={hoverable && !shouldReduceMotion ? { y: -2 } : undefined}
+      transition={{ duration: 0.15 }}
       {...props}
     >
       {children}
-    </div>
+    </motion.div>
   );
 };

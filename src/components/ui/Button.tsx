@@ -1,9 +1,10 @@
 import React from 'react';
+import { motion, useReducedMotion, type HTMLMotionProps } from 'motion/react';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends HTMLMotionProps<'button'> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   isLoading?: boolean;
@@ -13,15 +14,15 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary-container text-on-primary hover:bg-primary-hover shadow-sm active:scale-[0.98]',
+    'bg-primary-container text-on-primary hover:bg-primary-hover shadow-sm',
   secondary:
-    'bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-[0.98]',
+    'bg-surface-container-high text-on-surface hover:bg-surface-container-highest',
   outline:
-    'border border-outline-border bg-surface-container-lowest text-on-surface hover:bg-surface-container-low active:scale-[0.98]',
+    'border border-outline-border bg-surface-container-lowest text-on-surface hover:bg-surface-container-low',
   ghost:
-    'bg-transparent text-on-surface-variant hover:bg-surface-container-low active:scale-[0.98]',
+    'bg-transparent text-on-surface-variant hover:bg-surface-container-low',
   danger:
-    'bg-error text-on-primary hover:bg-error/90 shadow-sm active:scale-[0.98]',
+    'bg-error text-on-primary hover:bg-error/90 shadow-sm',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -41,8 +42,11 @@ export const Button: React.FC<ButtonProps> = ({
   className = '',
   ...props
 }) => {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
-    <button
+    <motion.button
+      whileTap={!disabled && !isLoading && !shouldReduceMotion ? { scale: 0.97 } : undefined}
       className={`
         inline-flex items-center justify-center font-medium transition-all duration-150
         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container
@@ -61,6 +65,6 @@ export const Button: React.FC<ButtonProps> = ({
           {rightIcon && <span className="shrink-0">{rightIcon}</span>}
         </>
       )}
-    </button>
+    </motion.button>
   );
 };

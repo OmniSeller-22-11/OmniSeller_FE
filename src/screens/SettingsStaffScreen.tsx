@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { StaffMember } from '../types';
 import { workspaceApi, MembershipResponseDto } from '../api/workspaceApi';
@@ -265,8 +266,11 @@ export const SettingsStaffScreen: React.FC = () => {
                   const isSelected = selectedStaff?.id === staff.id && isDrawerOpen;
 
                   return (
-                    <tr
+                    <motion.tr
                       key={staff.id}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: Math.min(filteredStaff.indexOf(staff), 10) * 0.05, duration: 0.2 }}
                       onClick={() => handleOpenDrawer(staff)}
                       className={`transition-colors cursor-pointer ${
                         isSelected
@@ -426,7 +430,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           </button>
                         )}
                       </td>
-                    </tr>
+                    </motion.tr>
                   );
                 })}
               </tbody>

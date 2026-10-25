@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useCallback, createContext, useContext } from 'react';
+import React, { useEffect, useCallback, createContext, useContext, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 
 type ToastVariant = 'success' | 'error' | 'warning' | 'info';
 
@@ -28,13 +29,11 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
   toast: t,
   onDismiss,
 }) => {
-  const [visible, setVisible] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
-    requestAnimationFrame(() => setVisible(true));
     const timer = setTimeout(() => {
-      setVisible(false);
-      setTimeout(() => onDismiss(t.id), 200);
+      onDismiss(t.id);
     }, t.duration || 4000);
     return () => clearTimeout(timer);
   }, [t, onDismiss]);
@@ -42,26 +41,26 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
   const { bg, icon } = variantStyles[t.variant];
 
   return (
-    <div
+    <motion.div
+      layout
+      initial={shouldReduceMotion ? false : { opacity: 0, x: 40 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={shouldReduceMotion ? undefined : { opacity: 0, x: 40 }}
+      transition={{ duration: 0.25 }}
       className={`
         flex items-center gap-2.5 px-4 py-3 rounded-[var(--radius-lg)] border shadow-md
-        font-body-md transition-all duration-200
-        ${bg}
-        ${visible ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-4'}
+        font-body-md ${bg}
       `.trim()}
     >
       <span className="material-symbols-outlined text-[20px]">{icon}</span>
       <span className="flex-1">{t.message}</span>
       <button
-        onClick={() => {
-          setVisible(false);
-          setTimeout(() => onDismiss(t.id), 200);
-        }}
+        onClick={() => onDismiss(t.id)}
         className="shrink-0 opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
       >
         <span className="material-symbols-outlined text-[18px]">close</span>
       </button>
-    </div>
+    </motion.div>
   );
 };
 
@@ -81,9 +80,11 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <ToastContext.Provider value={{ toast }}>
       {children}
       <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 w-[360px] max-w-[calc(100vw-2rem)]">
-        {toasts.map((t) => (
-          <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
-        ))}
+        <AnimatePresence mode="popLayout">
+          {toasts.map((t) => (
+            <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
+          ))}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

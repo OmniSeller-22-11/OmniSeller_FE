@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react';
+import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../contexts/AuthContext';
 import { productApi, type ProductDto } from '../api/productApi';
@@ -133,7 +134,14 @@ export const ProductsScreen: React.FC = () => {
                   {products.map(p => {
                     const sb = stockBadge(p.stockStatus);
                     return (
-                      <tr key={p.id} className="hover:bg-surface-container-low/50 transition-colors cursor-pointer" onClick={() => handleOpenDrawer(p)}>
+                      <motion.tr
+                        key={p.id}
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: Math.min(products.indexOf(p), 10) * 0.05, duration: 0.2 }}
+                        className="hover:bg-surface-container-low/50 transition-colors cursor-pointer"
+                        onClick={() => handleOpenDrawer(p)}
+                      >
                         <td className="px-5 py-4">
                           <div>
                             <p className="font-heading text-[14px] font-semibold text-on-surface">{p.name}</p>
@@ -170,7 +178,7 @@ export const ProductsScreen: React.FC = () => {
                             </button>
                           </div>
                         </td>
-                      </tr>
+                      </motion.tr>
                     );
                   })}
                 </tbody>

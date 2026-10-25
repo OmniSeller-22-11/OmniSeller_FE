@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { StoreItem } from '../types';
 import { shopApi, ShopResponseDto } from '../api/shopApi';
@@ -262,8 +263,11 @@ export const StoresScreen: React.FC = () => {
               const isRefreshing = isRefreshingId === store.id;
 
               return (
-                <div
+                <motion.div
                   key={store.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(stores.indexOf(store), 10) * 0.05, duration: 0.2 }}
                   className={`grid grid-cols-1 lg:grid-cols-12 gap-4 px-6 py-4 transition-colors items-center ${
                     store.status === 'reconnect_needed'
                       ? 'bg-amber-50/30 hover:bg-amber-50/60'
@@ -465,7 +469,7 @@ export const StoresScreen: React.FC = () => {
                       </button>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
