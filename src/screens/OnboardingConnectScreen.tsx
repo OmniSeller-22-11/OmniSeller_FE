@@ -248,7 +248,7 @@ export const OnboardingConnectScreen: React.FC = () => {
           {/* Hàng 3: Website (Chưa kết nối) */}
           <div className="bg-white rounded-xl border border-outline-border px-6 h-[88px] flex items-center justify-between gap-4 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-center gap-4 min-w-0">
-              <div className="w-12 h-12 rounded-xl bg-[#F59E0B]/10 flex items-center justify-center flex-shrink-0 text-warning">
+              <div className="w-12 h-12 rounded-xl bg-warning/10 flex items-center justify-center flex-shrink-0 text-warning">
                 <span className="material-symbols-outlined text-[28px] text-warning" style={{ fontVariationSettings: "'FILL' 1" }}>
                   language
                 </span>

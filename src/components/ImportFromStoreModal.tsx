@@ -33,7 +33,7 @@ export const ImportFromStoreModal: React.FC<ImportFromStoreModalProps> = ({
   const channelIcon = (ch: string) => {
     if (ch === 'shopee') return { icon: 'shopping_bag', color: 'bg-[#EE4D2D]/10 text-[#EE4D2D]', label: 'Shopee', brandColor: 'text-[#EE4D2D]' };
     if (ch === 'tiktok_shop') return { icon: 'music_note', color: 'bg-[#161823]/10 text-[#161823]', label: 'TikTok Shop', brandColor: 'text-[#161823]' };
-    return { icon: 'language', color: 'bg-[#F59E0B]/10 text-[#B47303]', label: 'Website', brandColor: 'text-[#B47303]' };
+    return { icon: 'language', color: 'bg-warning/10 text-warning', label: 'Website', brandColor: 'text-warning' };
   };
 
   const handleStartImport = () => {

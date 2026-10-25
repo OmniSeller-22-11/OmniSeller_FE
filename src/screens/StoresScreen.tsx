@@ -332,7 +332,7 @@ export const StoresScreen: React.FC = () => {
                           {store.name}
                         </span>
                         {store.badge && (
-                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${store.badgeColor || 'bg-slate-100 text-slate-700'}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${store.badgeColor || 'bg-surface-container text-on-surface-variant'}`}>
                             {store.badge}
                           </span>
                         )}

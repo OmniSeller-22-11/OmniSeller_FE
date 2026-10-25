@@ -886,7 +886,7 @@ export const SettingsStaffScreen: React.FC = () => {
                       type="checkbox"
                     />
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="material-symbols-outlined text-[18px] text-slate-900">shopping_bag</span>
+                      <span className="material-symbols-outlined text-[18px] text-on-surface">shopping_bag</span>
                       <span className=" text-[13px] font-medium text-on-surface">
                         TikTok Shop • 22.11 Fashion
                       </span>
