@@ -43,6 +43,13 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+
+    // Don't intercept 401 from the refresh endpoint itself — let it fail
+    // naturally to AuthContext's catch handler, preventing redirect loops
+    if (error.response?.status === 401 && originalRequest.url?.includes('/auth/refresh')) {
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
