@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../hooks/useAuth';
+import { aiApi } from '../api/aiApi';
 
 interface SidebarProps {
   currentRoute: string;
@@ -9,8 +11,26 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   currentRoute,
   onNavigate,
-  unreadAiTasks = 3,
+  unreadAiTasks,
 }) => {
+  const { user, workspace } = useAuth();
+  const [reminderCount, setReminderCount] = useState(0);
+
+  useEffect(() => {
+    if (!workspace?.id) return;
+    aiApi.getReminders(workspace.id)
+      .then(res => {
+        const reminders = res.data?.data ?? [];
+        setReminderCount(reminders.filter((r: { status: string }) => r.status === 'open').length);
+      })
+      .catch(() => {});
+  }, [workspace?.id]);
+
+  const badgeCount = unreadAiTasks ?? reminderCount;
+  const userName = user?.name || 'Người dùng';
+  const userInitials = userName.split(' ').map((w: string) => w[0]).join('').slice(-2).toUpperCase();
+  const workspaceName = workspace?.name || '';
+
   const isSettingsActive =
     currentRoute === 'settings-plans' ||
     currentRoute === 'settings-staff' ||
@@ -108,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     : 'bg-[#5b3fd9] text-white'
                 }`}
               >
-                {unreadAiTasks} mới
+                {badgeCount > 0 ? badgeCount + " mới" : ""}
               </span>
             </button>
           </nav>
@@ -208,14 +228,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* User Card */}
         <div className="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-[#f7f1ff] transition-colors">
           <div className="w-8 h-8 rounded-full bg-[#e5deff] text-[#431dc1] flex items-center justify-center font-bold text-[12px] shrink-0">
-            HL
+            {userInitials}
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-['Inter'] text-[13px] font-semibold text-[#1b1735] truncate leading-tight">
-              Hoàng Lân
+              {userName}
             </p>
             <p className="font-['Inter'] text-[11px] text-[#6B6785] truncate leading-none mt-0.5">
-              Chủ tài khoản • 22.11 Creatives
+              Chủ tài khoản{workspaceName ? ' • ' + workspaceName : ''}
             </p>
           </div>
           <button

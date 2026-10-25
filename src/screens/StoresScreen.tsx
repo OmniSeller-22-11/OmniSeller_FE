@@ -493,7 +493,7 @@ export const StoresScreen: React.FC = () => {
               </div>
               <span className="text-[#c9c4d7] hidden sm:inline">•</span>
               <span className="font-['Inter'] text-[13px] text-[#6B6785]">
-                Lần quét tiếp theo: <strong className="text-[#1b1735] font-semibold">14:40</strong>
+                Tần suất quét: <strong className="text-[#1b1735] font-semibold">{syncFrequency === "15m" ? "Mỗi 15 phút" : syncFrequency === "1h" ? "Mỗi 1 giờ" : syncFrequency === "6h" ? "Mỗi 6 giờ" : "Thủ công"}</strong>
               </span>
             </div>
 

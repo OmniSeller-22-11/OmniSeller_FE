@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "omniseller-fe",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -13,11 +13,14 @@
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "animate-ui": "^0.0.4",
+    "animejs": "^4.5.0",
     "axios": "^1.20.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "motion-primitives": "^0.1.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.18.4",

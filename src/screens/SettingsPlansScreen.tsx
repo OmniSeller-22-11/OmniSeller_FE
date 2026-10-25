@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { billingApi, PlanResponse, SubscriptionResponse } from '../api/billingApi';
+import { shopApi, ShopResponseDto } from '../api/shopApi';
 import { useAuth } from '../hooks/useAuth';
 
 export const SettingsPlansScreen: React.FC = () => {
@@ -9,6 +10,7 @@ export const SettingsPlansScreen: React.FC = () => {
   const [plans, setPlans] = useState<PlanResponse[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [shops, setShops] = useState<ShopResponseDto[]>([]);
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     targetPlan: string;
@@ -184,15 +186,15 @@ export const SettingsPlansScreen: React.FC = () => {
                     Gian hàng kết nối
                   </span>
                   <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735] tabular-nums">
-                    4 / 5 <span className="text-[#6B6785] font-normal">(80%)</span>
+                    {shops.length} / 5 <span className="text-[#6B6785] font-normal">({Math.round(shops.length / 5 * 100)}%)</span>
                   </span>
                 </div>
                 <div className="w-full bg-[#e5deff] rounded-full h-2 overflow-hidden">
-                  <div className="bg-[#431dc1] h-2 rounded-full transition-all duration-500" style={{ width: '80%' }}></div>
+                  <div className="bg-[#431dc1] h-2 rounded-full transition-all duration-500" style={{ width: `${Math.round(shops.length / 5 * 100)}%` }}></div>
                 </div>
                 <div className="flex justify-between font-['Inter'] text-[11px] text-[#6B6785]">
-                  <span>Shopee (2), TikTok Shop (1), Website (1)</span>
-                  <span>Còn trống 1 gian</span>
+                  <span>{shops.length > 0 ? shops.map(s => s.shopName).join(', ') : 'Chưa kết nối'}</span>
+                  <span>Còn trống {Math.max(0, 5 - shops.length)} gian</span>
                 </div>
               </div>
 

@@ -50,11 +50,10 @@ export const DashboardLayout: React.FC = () => {
 
   const handleQuickSync = () => {
     setIsQuickSyncing(true);
-    setTimeout(() => {
-      setIsQuickSyncing(false);
-      setSyncToast(true);
-      setTimeout(() => setSyncToast(false), 3000);
-    }, 1200);
+    // Quick sync is UI feedback only — real sync is handled by backend scheduler
+    setSyncToast(true);
+    setIsQuickSyncing(false);
+    setTimeout(() => setSyncToast(false), 3000);
   };
 
   return (

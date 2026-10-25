@@ -11,6 +11,7 @@ export const LoginScreen: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
+  const [forgotMsg, setForgotMsg] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,12 +179,18 @@ export const LoginScreen: React.FC = () => {
                 </label>
                 <button
                   type="button"
-                  onClick={() => alert('Đã gửi liên kết đặt lại mật khẩu tới email của bạn.')}
+                  onClick={() => setForgotMsg('Tính năng đặt lại mật khẩu đang phát triển. Vui lòng liên hệ hỗ trợ.')}
                   className="font-['Inter'] text-[#5B3FD9] hover:underline transition-all cursor-pointer text-[14px]"
                 >
                   Quên mật khẩu?
                 </button>
               </div>
+
+              {forgotMsg && (
+                <div className="mb-4 px-3 py-2 bg-[#F6F4FF] border border-[#E4E1F0] rounded-lg text-[13px] text-[#5B3FD9] font-['Inter']">
+                  {forgotMsg}
+                </div>
+              )}
 
               {/* Nút Đăng nhập chính */}
               <button
@@ -215,8 +222,8 @@ export const LoginScreen: React.FC = () => {
 
             {/* Đăng nhập bằng Google */}
             <button
-              onClick={() => navigate('/overview')}
-              className="w-full h-[44px] border border-[#E4E1F0] bg-white hover:bg-neutral-50 rounded-[8px] flex items-center justify-center gap-3 text-[#211D3B] font-['Inter'] font-medium text-[14px] transition-colors cursor-pointer active:scale-[0.99]"
+              disabled
+              className="w-full h-[44px] border border-[#E4E1F0] bg-white rounded-[8px] flex items-center justify-center gap-3 text-[#9E9BAE] font-['Inter'] font-medium text-[14px] cursor-not-allowed opacity-60"
               type="button"
             >
               <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24">
@@ -225,7 +232,7 @@ export const LoginScreen: React.FC = () => {
                 <path d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z" fill="#FBBC05"></path>
                 <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z" fill="#EA4335"></path>
               </svg>
-              <span>Đăng nhập bằng Google</span>
+              <span>Đăng nhập bằng Google (Sắp ra mắt)</span>
             </button>
 
             {/* Chưa có tài khoản */}

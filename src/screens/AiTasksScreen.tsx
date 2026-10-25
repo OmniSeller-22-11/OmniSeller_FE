@@ -1,55 +1,139 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { contentApi, type ContentCheckDto } from '../api/contentApi';
+import { costProfileApi, type CostProfileDto } from '../api/costProfileApi';
+import { aiApi, type AiInteractionResponse } from '../api/aiApi';
+import { billingApi, type SubscriptionResponse } from '../api/billingApi';
+import { productApi, type ProductDto } from '../api/productApi';
 
 export const AiTasksScreen: React.FC = () => {
   const navigate = useNavigate();
+  const { workspace } = useAuth();
+  const workspaceId = workspace?.id || '';
+
   const [activeTab, setActiveTab] = useState<'content' | 'pricing' | 'assistant'>('content');
-  const [sampleContent, setSampleContent] = useState(
-    'Nồi chiên không dầu đỉnh cao cam kết trị dứt điểm mọi bệnh mỡ máu, bảo hành vĩnh viễn không đối thủ!'
-  );
-  const [scanResult, setScanResult] = useState<{
-    status: 'warning' | 'clean' | 'none';
-    flaggedWords: string[];
-    recommendations: string[];
-  }>({
-    status: 'warning',
-    flaggedWords: ['trị dứt điểm mọi bệnh', 'vĩnh viễn không đối thủ', 'đỉnh cao'],
-    recommendations: [
-      'Shopee cấm các từ ngữ cam kết tuyệt đối: "trị dứt điểm", "vĩnh viễn không đối thủ".',
-      'TikTok Shop: Cần thay bằng "Hỗ trợ giảm đến 85% lượng dầu mỡ thừa khi nấu nướng".',
-      'Đề xuất tiêu đề chuẩn SEO: "Nồi chiên không dầu điện tử 6.5L nướng đối lưu đa năng chính hãng".',
-    ],
-  });
 
-  // Assistant interactive simulator
-  const [assistantQuestion, setAssistantQuestion] = useState(
-    'Tại sao biên lợi nhuận Shopee tháng này giảm 3% so với TikTok Shop?'
-  );
-  const [assistantAnswer, setAssistantAnswer] = useState(
-    'Dựa trên phân tích 142 đơn hàng gần nhất: Shopee đã tăng 1.5% phí cố định thanh toán từ ngày 01/10, đồng thời tỷ lệ khách hàng sử dụng Voucher Extra 50k trên gian hàng "Shopee • 22.11 Official" chiếm 68% doanh số. Đề xuất: Bạn nên điều chỉnh giá niêm yết thêm 20.000₫ cho các sản phẩm SKU gia dụng để bù trừ khoản phí sàn này.'
-  );
+  // Subscription (AI quota)
+  const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null);
+
+  // Tab 1: Content check
+  const [contentChecks, setContentChecks] = useState<ContentCheckDto[]>([]);
+  const [contentLoading, setContentLoading] = useState(false);
+  const [products, setProducts] = useState<ProductDto[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState('');
+  const [scanLoading, setScanLoading] = useState(false);
+  const [scanError, setScanError] = useState('');
+
+  // Tab 2: Cost profiles (P&L)
+  const [costProfiles, setCostProfiles] = useState<CostProfileDto[]>([]);
+  const [costLoading, setCostLoading] = useState(false);
+
+  // Tab 3: AI Assistant
+  const [assistantQuestion, setAssistantQuestion] = useState('');
+  const [assistantAnswer, setAssistantAnswer] = useState<AiInteractionResponse | null>(null);
   const [isAsking, setIsAsking] = useState(false);
+  const [askError, setAskError] = useState('');
 
-  const handleAskAi = () => {
+  // Load subscription + products on mount
+  useEffect(() => {
+    if (!workspaceId) return;
+
+    billingApi.getSubscription(workspaceId)
+      .then(res => setSubscription(res.data?.data ?? null))
+      .catch(() => {});
+
+    productApi.getProducts(workspaceId, 0, 100)
+      .then(res => {
+        const page = res.data?.data;
+        if (page?.content) setProducts(page.content);
+      })
+      .catch(() => {});
+  }, [workspaceId]);
+
+  // Load content checks when tab = content
+  const loadContentChecks = useCallback(() => {
+    if (!workspaceId) return;
+    setContentLoading(true);
+    contentApi.getByWorkspace(workspaceId)
+      .then(res => setContentChecks(res.data?.data ?? []))
+      .catch(() => setContentChecks([]))
+      .finally(() => setContentLoading(false));
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (activeTab === 'content') loadContentChecks();
+  }, [activeTab, loadContentChecks]);
+
+  // Load cost profiles when tab = pricing
+  const loadCostProfiles = useCallback(() => {
+    if (!workspaceId) return;
+    setCostLoading(true);
+    costProfileApi.getByWorkspace(workspaceId)
+      .then(res => setCostProfiles(res.data?.data ?? []))
+      .catch(() => setCostProfiles([]))
+      .finally(() => setCostLoading(false));
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (activeTab === 'pricing') loadCostProfiles();
+  }, [activeTab, loadCostProfiles]);
+
+  // Trigger content check for selected product
+  const handleTriggerCheck = async () => {
+    if (!workspaceId || !selectedProductId) return;
+    setScanLoading(true);
+    setScanError('');
+    try {
+      await contentApi.triggerCheck(workspaceId, selectedProductId);
+      await loadContentChecks();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Không thể quét nội dung. Vui lòng thử lại.';
+      setScanError(msg);
+    } finally {
+      setScanLoading(false);
+    }
+  };
+
+  // Ask AI
+  const handleAskAi = async () => {
+    if (!workspaceId || !assistantQuestion.trim()) return;
     setIsAsking(true);
-    setTimeout(() => {
+    setAskError('');
+    setAssistantAnswer(null);
+    try {
+      const res = await aiApi.askAi(workspaceId, {
+        selectedText: '',
+        userQuestion: assistantQuestion.trim(),
+      });
+      setAssistantAnswer(res.data?.data ?? null);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Không thể kết nối AI. Vui lòng thử lại.';
+      setAskError(msg);
+    } finally {
       setIsAsking(false);
-      setAssistantAnswer(
-        `Phân tích cho câu hỏi: "${assistantQuestion}":\n\n1. Doanh thu đang tập trung tại gian hàng Shopee Official với 62% tỷ trọng.\n2. Tồn kho SKU MX-MINI-01 còn 64 cái, tốc độ bán 12 cái/ngày. Nên tạo chương trình Flash-sale lúc 20:00 ngày 15/10 để kích cầu.\n3. Biên lợi nhuận ròng hiện đạt 24.8%, vượt 2.3% so với trung bình ngành gia dụng.`
-      );
-    }, 900);
+    }
   };
 
-  const handleScanContent = () => {
-    setScanResult({
-      status: 'clean',
-      flaggedWords: [],
-      recommendations: [
-        'Nội dung đã được chuẩn hóa theo quy chuẩn Shopee Mall & TikTok Shop Shop Safe Content.',
-        'Độ dài tiêu đề tối ưu: 65/120 ký tự.',
-      ],
-    });
+  // Helpers
+  const formatVnd = (amount: number): string => {
+    if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(1).replace('.0', '')}B₫`;
+    if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1).replace('.0', '')}M₫`;
+    return new Intl.NumberFormat('vi-VN').format(amount) + '₫';
   };
+
+  const resultLabel = (result: string) => {
+    switch (result) {
+      case 'PASS': return { text: 'Đạt', color: 'text-emerald-600 bg-emerald-50' };
+      case 'FAIL': return { text: 'Vi phạm', color: 'text-rose-600 bg-rose-50' };
+      case 'WARN': return { text: 'Cảnh báo', color: 'text-amber-600 bg-amber-50' };
+      default: return { text: result || '—', color: 'text-gray-500 bg-gray-50' };
+    }
+  };
+
+  const aiQuotaText = subscription
+    ? `Còn ${(subscription.aiQuotaMonthly - subscription.aiUsedCount)} lượt`
+    : '—';
 
   return (
     <div className="w-full min-h-screen bg-[#fdf8ff] pb-16">
@@ -76,7 +160,7 @@ export const AiTasksScreen: React.FC = () => {
               className="h-10 px-4 rounded-lg bg-white border border-[#E4E1F0] text-[#1b1735] font-['Inter'] text-[13px] font-medium hover:bg-[#ebe5ff] transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
-              <span>Hạn mức: Còn 182 lượt</span>
+              <span>Hạn mức: {aiQuotaText}</span>
             </button>
           </div>
         </div>
@@ -125,7 +209,7 @@ export const AiTasksScreen: React.FC = () => {
             }`}
           >
             <span className="material-symbols-outlined text-[18px]">query_stats</span>
-            <span>2. Phân tích lợi nhuận theo kênh</span>
+            <span>2. Phân tích lợi nhuận theo sản phẩm</span>
           </button>
 
           <button
@@ -144,6 +228,7 @@ export const AiTasksScreen: React.FC = () => {
         {/* Tab 1: Kiểm tra nội dung tự động */}
         {activeTab === 'content' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Trigger panel */}
             <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs flex flex-col justify-between">
               <div>
                 <h3 className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735] mb-1">
@@ -155,14 +240,23 @@ export const AiTasksScreen: React.FC = () => {
 
                 <div className="space-y-3">
                   <label className="block text-[13px] font-medium text-[#1b1735] font-['Inter']">
-                    Tiêu đề hoặc mô tả sản phẩm:
+                    Chọn sản phẩm để quét:
                   </label>
-                  <textarea
-                    rows={5}
-                    value={sampleContent}
-                    onChange={(e) => setSampleContent(e.target.value)}
-                    className="w-full p-3.5 rounded-lg border border-[#E4E1F0] font-['Inter'] text-[13px] text-[#1b1735] focus:outline-none focus:border-[#5B3FD9]"
-                  ></textarea>
+                  <select
+                    value={selectedProductId}
+                    onChange={(e) => setSelectedProductId(e.target.value)}
+                    className="w-full p-3 rounded-lg border border-[#E4E1F0] font-['Inter'] text-[13px] text-[#1b1735] focus:outline-none focus:border-[#5B3FD9] bg-white"
+                  >
+                    <option value="">— Chọn sản phẩm —</option>
+                    {products.map(p => (
+                      <option key={p.id} value={p.id}>
+                        {p.sku} — {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  {scanError && (
+                    <p className="text-rose-600 text-[12px] font-['Inter']">{scanError}</p>
+                  )}
                 </div>
               </div>
 
@@ -171,97 +265,85 @@ export const AiTasksScreen: React.FC = () => {
                   Hỗ trợ Shopee Mall, TikTok Shop VN & WooCommerce
                 </span>
                 <button
-                  onClick={handleScanContent}
-                  className="px-4 py-2 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[13px] font-semibold hover:bg-[#431dc1] transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  onClick={handleTriggerCheck}
+                  disabled={!selectedProductId || scanLoading}
+                  className="px-4 py-2 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[13px] font-semibold hover:bg-[#431dc1] transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  <span className="material-symbols-outlined text-[18px]">search_check</span>
-                  <span>Quét vi phạm ngay</span>
+                  <span className={`material-symbols-outlined text-[18px] ${scanLoading ? 'animate-spin' : ''}`}>
+                    {scanLoading ? 'refresh' : 'search_check'}
+                  </span>
+                  <span>{scanLoading ? 'Đang quét...' : 'Quét vi phạm ngay'}</span>
                 </button>
               </div>
             </div>
 
             {/* Results Panel */}
-            <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between pb-3 border-b border-[#E4E1F0]">
-                  <h3 className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735]">
-                    Kết quả đánh giá từ OmniSeller AI
-                  </h3>
-                  {scanResult.status === 'warning' ? (
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-[#8A5A00] text-[11px] font-semibold">
-                      Phát hiện 3 lỗi cần sửa
-                    </span>
-                  ) : (
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#0E7A3D] text-[11px] font-semibold">
-                      Nội dung an toàn 100%
-                    </span>
-                  )}
-                </div>
+            <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs flex flex-col">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E4E1F0]">
+                <h3 className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735]">
+                  Kết quả kiểm tra gần đây
+                </h3>
+                {contentChecks.length > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#f1ebff] text-[#5B3FD9] text-[11px] font-semibold">
+                    {contentChecks.length} kết quả
+                  </span>
+                )}
+              </div>
 
-                <div className="py-4 space-y-4">
-                  {scanResult.flaggedWords.length > 0 && (
-                    <div>
-                      <span className="font-['Inter'] text-[12px] font-semibold text-rose-600 block mb-2">
-                        Từ ngữ vi phạm quy định sàn:
-                      </span>
+              {contentLoading ? (
+                <div className="flex-1 flex items-center justify-center py-12">
+                  <div className="w-6 h-6 border-2 border-[#5B3FD9] border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : contentChecks.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
+                  <span className="material-symbols-outlined text-[40px] text-[#c4bfdb] mb-2">fact_check</span>
+                  <p className="font-['Inter'] text-[13px] text-[#6B6785]">
+                    Chưa có kết quả kiểm tra nào. Chọn sản phẩm và bấm "Quét vi phạm ngay" để bắt đầu.
+                  </p>
+                </div>
+              ) : (
+                <div className="py-4 space-y-3 overflow-y-auto max-h-[400px]">
+                  {contentChecks.slice(0, 10).map(check => (
+                    <div
+                      key={check.id}
+                      className="p-3 rounded-lg border border-[#E4E1F0] space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-['Inter'] text-[13px] font-semibold text-[#1b1735]">
+                          Điểm: {check.score}/{check.maxScore}
+                        </span>
+                        <span className="font-['Inter'] text-[11px] text-[#6B6785]">
+                          {new Date(check.checkedAt).toLocaleDateString('vi-VN')}
+                        </span>
+                      </div>
                       <div className="flex flex-wrap gap-2">
-                        {scanResult.flaggedWords.map((word, i) => (
-                          <span
-                            key={i}
-                            className="px-2.5 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[12px] font-medium"
-                          >
-                            ✕ {word}
-                          </span>
-                        ))}
+                        {[
+                          { label: 'Từ cấm', value: check.bannedWordsResult },
+                          { label: 'Tiêu đề', value: check.titleLengthResult },
+                          { label: 'SEO', value: check.seoKeywordsResult },
+                          { label: 'Quy tắc', value: check.listingRulesResult },
+                          { label: 'Định dạng', value: check.formattingResult },
+                        ].map(item => {
+                          const rl = resultLabel(item.value);
+                          return (
+                            <span
+                              key={item.label}
+                              className={`px-2 py-0.5 rounded text-[11px] font-medium ${rl.color}`}
+                            >
+                              {item.label}: {rl.text}
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
-                  )}
-
-                  <div>
-                    <span className="font-['Inter'] text-[12px] font-semibold text-[#1b1735] block mb-2">
-                      Đề xuất chỉnh sửa thông minh:
-                    </span>
-                    <ul className="space-y-2">
-                      {scanResult.recommendations.map((rec, i) => (
-                        <li
-                          key={i}
-                          className="flex items-start gap-2 font-['Inter'] text-[13px] text-[#484555] bg-[#f7f1ff] p-2.5 rounded-lg border border-[#E4E1F0]/60"
-                        >
-                          <span className="material-symbols-outlined text-[16px] text-[#431dc1] shrink-0 mt-0.5">
-                            check_circle
-                          </span>
-                          <span>{rec}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  ))}
                 </div>
-              </div>
-
-              <div className="pt-4 border-t border-[#E4E1F0]">
-                <button
-                  onClick={() => {
-                    setSampleContent(
-                      'Nồi chiên không dầu điện tử 6.5L nướng đối lưu đa năng, hỗ trợ giảm đến 85% lượng dầu mỡ thừa khi nấu nướng, chính hãng bảo hành 12 tháng.'
-                    );
-                    setScanResult({
-                      status: 'clean',
-                      flaggedWords: [],
-                      recommendations: [
-                        'Đã áp dụng mẫu câu chuẩn hóa. Tiêu đề sẵn sàng đăng bán!',
-                      ],
-                    });
-                  }}
-                  className="w-full py-2 rounded-lg bg-[#f1ebff] hover:bg-[#ebe5ff] text-[#431dc1] font-['Inter'] text-[13px] font-semibold transition-colors cursor-pointer"
-                >
-                  Áp dụng đề xuất AI tự động
-                </button>
-              </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* Tab 2: Phân tích lợi nhuận theo kênh */}
+        {/* Tab 2: Phân tích lợi nhuận theo sản phẩm */}
         {activeTab === 'pricing' && (
           <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs space-y-6">
             <div>
@@ -269,116 +351,85 @@ export const AiTasksScreen: React.FC = () => {
                 Phân tích lợi nhuận ròng sau chi phí sàn (P&L Breakdown)
               </h3>
               <p className="font-['Inter'] text-[13px] text-[#6B6785]">
-                Tự động trừ phí cố định, phí thanh toán, phí dịch vụ Freeship Extra theo chính sách từng sàn
+                Tự động tính phí sàn, phí vận chuyển, chi phí quảng cáo theo từng sản phẩm
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Shopee breakdown */}
-              <div className="p-5 rounded-xl border border-[#EE4D2D]/30 bg-orange-50/20 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-['Be_Vietnam_Pro'] font-bold text-[#EE4D2D]">Shopee Official</span>
-                  <span className="text-[12px] font-semibold bg-orange-100 text-[#EE4D2D] px-2 py-0.5 rounded-full">
-                    62% doanh số
-                  </span>
-                </div>
-                <div className="space-y-1.5 font-['Inter'] text-[13px]">
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Giá bán trung bình:</span>
-                    <span className="font-semibold text-[#1b1735]">420.000₫</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Giá vốn (COGS):</span>
-                    <span className="text-[#1b1735]">250.000₫</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Phí cố định + TT (10.5%):</span>
-                    <span className="text-rose-600">-44.100₫</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Phí đóng gói & VC:</span>
-                    <span className="text-[#1b1735]">-21.000₫</span>
-                  </div>
-                  <div className="pt-2 border-t border-[#EE4D2D]/20 flex justify-between font-bold text-[14px]">
-                    <span className="text-[#1b1735]">Lợi nhuận ròng:</span>
-                    <span className="text-emerald-600">104.900₫ (24.9%)</span>
-                  </div>
-                </div>
+            {costLoading ? (
+              <div className="flex items-center justify-center py-16">
+                <div className="w-6 h-6 border-2 border-[#5B3FD9] border-t-transparent rounded-full animate-spin" />
               </div>
+            ) : costProfiles.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center">
+                <span className="material-symbols-outlined text-[48px] text-[#c4bfdb] mb-3">calculate</span>
+                <p className="font-['Inter'] text-[14px] text-[#6B6785] mb-1">
+                  Chưa có dữ liệu chi phí nào được thiết lập.
+                </p>
+                <p className="font-['Inter'] text-[12px] text-[#9994b0]">
+                  Vào trang chi tiết sản phẩm để cấu hình chi phí sàn, vận chuyển và quảng cáo.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {costProfiles.map(cp => (
+                    <div
+                      key={cp.id}
+                      className="p-5 rounded-xl border border-[#E4E1F0] bg-[#fdf8ff] space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="font-['Be_Vietnam_Pro'] font-bold text-[#1b1735] text-[14px] block">
+                            {cp.productName}
+                          </span>
+                          <span className="font-['Inter'] text-[11px] text-[#6B6785]">
+                            {cp.productSku} • {cp.shopName}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5 font-['Inter'] text-[13px]">
+                        <div className="flex justify-between">
+                          <span className="text-[#6B6785]">Phí sàn:</span>
+                          <span className="text-[#1b1735]">{cp.platformFeePct}%</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#6B6785]">Phí vận chuyển:</span>
+                          <span className="text-[#1b1735]">{formatVnd(cp.shippingCost)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#6B6785]">Chi phí QC/đơn:</span>
+                          <span className="text-[#1b1735]">{formatVnd(cp.adCostPerOrder)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#6B6785]">Giá hòa vốn:</span>
+                          <span className="text-amber-600 font-medium">{formatVnd(cp.breakevenPrice)}</span>
+                        </div>
+                        <div className="pt-2 border-t border-[#E4E1F0] flex justify-between font-bold text-[14px]">
+                          <span className="text-[#1b1735]">Lợi nhuận ròng:</span>
+                          <span className={cp.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
+                            {formatVnd(cp.netProfit)} ({cp.netMarginPct.toFixed(1)}%)
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
 
-              {/* TikTok Shop breakdown */}
-              <div className="p-5 rounded-xl border border-stone-300 bg-stone-50/40 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-['Be_Vietnam_Pro'] font-bold text-[#161823]">TikTok Shop</span>
-                  <span className="text-[12px] font-semibold bg-stone-200 text-stone-800 px-2 py-0.5 rounded-full">
-                    29% doanh số
-                  </span>
-                </div>
-                <div className="space-y-1.5 font-['Inter'] text-[13px]">
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Giá bán trung bình:</span>
-                    <span className="font-semibold text-[#1b1735]">419.000₫</span>
+                {/* Summary insight */}
+                {costProfiles.length > 0 && (
+                  <div className="p-4 rounded-xl bg-[#f7f1ff] flex items-center gap-3 border border-[#E4E1F0]">
+                    <span className="material-symbols-outlined text-[#431dc1] text-[24px]">insights</span>
+                    <span className="font-['Inter'] text-[13px] text-[#1b1735]">
+                      Biên lợi nhuận trung bình:{' '}
+                      <strong>
+                        {(costProfiles.reduce((sum, cp) => sum + cp.netMarginPct, 0) / costProfiles.length).toFixed(1)}%
+                      </strong>
+                      {' '}trên {costProfiles.length} sản phẩm đã cấu hình chi phí.
+                    </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Giá vốn (COGS):</span>
-                    <span className="text-[#1b1735]">250.000₫</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Phí sàn + Affiliate (11.5%):</span>
-                    <span className="text-rose-600">-48.185₫</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Phí đóng gói & VC:</span>
-                    <span className="text-[#1b1735]">-21.000₫</span>
-                  </div>
-                  <div className="pt-2 border-t border-stone-300 flex justify-between font-bold text-[14px]">
-                    <span className="text-[#1b1735]">Lợi nhuận ròng:</span>
-                    <span className="text-emerald-600">99.815₫ (23.8%)</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Website breakdown */}
-              <div className="p-5 rounded-xl border border-amber-300 bg-amber-50/30 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-['Be_Vietnam_Pro'] font-bold text-[#B45309]">Website 2211.vn</span>
-                  <span className="text-[12px] font-semibold bg-amber-100 text-[#B45309] px-2 py-0.5 rounded-full">
-                    9% doanh số
-                  </span>
-                </div>
-                <div className="space-y-1.5 font-['Inter'] text-[13px]">
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Giá bán trung bình:</span>
-                    <span className="font-semibold text-[#1b1735]">440.000₫</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Giá vốn (COGS):</span>
-                    <span className="text-[#1b1735]">250.000₫</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Cổng thanh toán (1.8%):</span>
-                    <span className="text-rose-600">-7.920₫</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#6B6785]">Phí đóng gói & VC:</span>
-                    <span className="text-[#1b1735]">-22.000₫</span>
-                  </div>
-                  <div className="pt-2 border-t border-amber-300 flex justify-between font-bold text-[14px]">
-                    <span className="text-[#1b1735]">Lợi nhuận ròng:</span>
-                    <span className="text-emerald-600">160.080₫ (36.4%)</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-[#f7f1ff] flex items-center justify-between border border-[#E4E1F0]">
-              <div className="flex items-center gap-3">
-                <span className="material-symbols-outlined text-[#431dc1] text-[24px]">insights</span>
-                <span className="font-['Inter'] text-[13px] text-[#1b1735]">
-                  AI Đề xuất: Nên kéo traffic từ TikTok Live về mua trực tiếp tại Website 2211.vn để tối ưu biên lợi nhuận ròng thêm <strong>+12.6%</strong>.
-                </span>
-              </div>
-            </div>
+                )}
+              </>
+            )}
           </div>
         )}
 
@@ -390,7 +441,7 @@ export const AiTasksScreen: React.FC = () => {
                 Trợ lý AI bôi đen để hỏi (Contextual AI Assistant)
               </h3>
               <p className="font-['Inter'] text-[13px] text-[#6B6785]">
-                Bôi đen bất kỳ đoạn văn bản, con số SKU, doanh thu nào trên màn hình, AI sẽ lập tức trả lời!
+                Đặt câu hỏi về doanh thu, chi phí, sản phẩm — AI sẽ phân tích và trả lời dựa trên dữ liệu workspace
               </p>
             </div>
 
@@ -403,12 +454,14 @@ export const AiTasksScreen: React.FC = () => {
                   type="text"
                   value={assistantQuestion}
                   onChange={(e) => setAssistantQuestion(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !isAsking) handleAskAi(); }}
+                  placeholder="Ví dụ: Sản phẩm nào có biên lợi nhuận cao nhất?"
                   className="flex-1 px-4 py-2.5 rounded-lg border border-[#E4E1F0] font-['Inter'] text-[14px] text-[#1b1735] focus:outline-none focus:border-[#5B3FD9]"
                 />
                 <button
                   onClick={handleAskAi}
-                  disabled={isAsking}
-                  className="px-5 py-2.5 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold hover:bg-[#431dc1] transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60"
+                  disabled={isAsking || !assistantQuestion.trim()}
+                  className="px-5 py-2.5 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold hover:bg-[#431dc1] transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <span className={`material-symbols-outlined text-[18px] ${isAsking ? 'animate-spin' : ''}`}>
                     {isAsking ? 'refresh' : 'send'}
@@ -423,14 +476,12 @@ export const AiTasksScreen: React.FC = () => {
                 {[
                   'So sánh phí sàn Shopee vs TikTok',
                   'Sản phẩm nào sắp hết hàng trong 7 ngày tới?',
-                  'Dự báo doanh thu tuần tới',
+                  'Doanh thu tuần này so với tuần trước',
                 ].map((q, idx) => (
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => {
-                      setAssistantQuestion(q);
-                    }}
+                    onClick={() => setAssistantQuestion(q)}
                     className="px-2.5 py-1 rounded-full bg-[#f1ebff] hover:bg-[#ebe5ff] text-[#431dc1] font-['Inter'] text-[11px] transition-colors cursor-pointer"
                   >
                     {q}
@@ -440,15 +491,65 @@ export const AiTasksScreen: React.FC = () => {
             </div>
 
             {/* Answer Display */}
-            <div className="p-5 rounded-xl bg-[#f7f1ff] border border-[#E4E1F0] space-y-3">
-              <div className="flex items-center gap-2 text-[#431dc1] font-['Be_Vietnam_Pro'] text-[14px] font-bold">
-                <span className="material-symbols-outlined text-[20px]">psychology</span>
-                <span>Câu trả lời từ OmniSeller AI:</span>
+            {isAsking && (
+              <div className="p-5 rounded-xl bg-[#f7f1ff] border border-[#E4E1F0] flex items-center justify-center gap-3 py-10">
+                <div className="w-5 h-5 border-2 border-[#5B3FD9] border-t-transparent rounded-full animate-spin" />
+                <span className="font-['Inter'] text-[13px] text-[#6B6785]">AI đang phân tích...</span>
               </div>
-              <p className="font-['Inter'] text-[14px] text-[#1b1735] leading-relaxed whitespace-pre-line">
-                {assistantAnswer}
-              </p>
-            </div>
+            )}
+
+            {askError && (
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-['Inter'] text-[13px]">
+                {askError}
+              </div>
+            )}
+
+            {assistantAnswer && !isAsking && (
+              <div className="p-5 rounded-xl bg-[#f7f1ff] border border-[#E4E1F0] space-y-3">
+                <div className="flex items-center gap-2 text-[#431dc1] font-['Be_Vietnam_Pro'] text-[14px] font-bold">
+                  <span className="material-symbols-outlined text-[20px]">psychology</span>
+                  <span>Câu trả lời từ OmniSeller AI:</span>
+                  {assistantAnswer.verdict && (
+                    <span className={`ml-auto px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                      assistantAnswer.verdict === 'ok'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : assistantAnswer.verdict === 'needs_improvement'
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-rose-100 text-rose-700'
+                    }`}>
+                      {assistantAnswer.verdict === 'ok' ? 'Tốt' :
+                       assistantAnswer.verdict === 'needs_improvement' ? 'Cần cải thiện' : 'Rủi ro'}
+                    </span>
+                  )}
+                </div>
+
+                {assistantAnswer.aiReason && (
+                  <p className="font-['Inter'] text-[14px] text-[#1b1735] leading-relaxed whitespace-pre-line">
+                    {assistantAnswer.aiReason}
+                  </p>
+                )}
+
+                {assistantAnswer.aiSuggestion && (
+                  <div className="mt-2 p-3 rounded-lg bg-white border border-[#E4E1F0]">
+                    <span className="font-['Inter'] text-[12px] font-semibold text-[#431dc1] block mb-1">
+                      Đề xuất:
+                    </span>
+                    <p className="font-['Inter'] text-[13px] text-[#484555] whitespace-pre-line">
+                      {assistantAnswer.aiSuggestion}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!assistantAnswer && !isAsking && !askError && (
+              <div className="p-5 rounded-xl bg-[#f7f1ff] border border-[#E4E1F0] flex flex-col items-center justify-center py-10 text-center">
+                <span className="material-symbols-outlined text-[40px] text-[#c4bfdb] mb-2">psychology</span>
+                <p className="font-['Inter'] text-[13px] text-[#6B6785]">
+                  Nhập câu hỏi và bấm "Hỏi AI" để nhận phân tích từ OmniSeller AI.
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>
