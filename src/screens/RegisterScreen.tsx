@@ -37,60 +37,60 @@ export const RegisterScreen: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#fdf8ff] flex">
+    <div className="w-full min-h-screen bg-surface flex">
       <div className="min-h-screen grid grid-cols-1 md:grid-cols-2 w-full">
         {/* Left Column (Violet #F6F4FF) */}
-        <div className="hidden md:flex items-center justify-center p-12 bg-[#F6F4FF]">
+        <div className="hidden md:flex items-center justify-center p-12 bg-surface-container-low">
           <div className="max-w-[440px] w-full flex flex-col">
             {/* Logo & Title */}
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-[8px] bg-[#5B3FD9] flex items-center justify-center text-white font-['Be_Vietnam_Pro'] font-bold text-[22px] shadow-sm select-none">
+              <div className="w-10 h-10 rounded-[var(--radius-md)] bg-primary-container flex items-center justify-center text-white font-heading font-bold text-[22px] shadow-sm select-none">
                 O
               </div>
               <div className="flex flex-col">
-                <span className="font-['Be_Vietnam_Pro'] font-semibold text-[22px] text-[#211D3B] leading-none">
+                <span className="font-heading font-semibold text-[22px] text-on-surface leading-none">
                   OmniSeller
                 </span>
-                <span className="font-['Inter'] text-[12px] text-[#6B6785] mt-1">
+                <span className=" text-[12px] text-on-surface-muted mt-1">
                   AI Commerce OS
                 </span>
               </div>
             </div>
 
             {/* Tagline */}
-            <h2 className="mt-8 font-['Be_Vietnam_Pro'] font-semibold text-[20px] text-[#211D3B] leading-[1.45]">
+            <h2 className="mt-8 font-heading font-semibold text-[20px] text-on-surface leading-[1.45]">
               Quản lý bán hàng đa kênh thông minh hơn với AI
             </h2>
 
             {/* 3 Bullets with Check SVG */}
             <div className="mt-6 flex flex-col gap-3.5">
               <div className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-[#5B3FD9] flex items-center justify-center shrink-0">
+                <div className="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center shrink-0">
                   <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 16 16">
                     <polyline points="3.5 8.5 6.5 11.5 12.5 5"></polyline>
                   </svg>
                 </div>
-                <span className="font-['Inter'] text-[15px] text-[#211D3B]">
+                <span className=" text-[15px] text-on-surface">
                   Kiểm tra nội dung tự động
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-[#5B3FD9] flex items-center justify-center shrink-0">
+                <div className="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center shrink-0">
                   <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 16 16">
                     <polyline points="3.5 8.5 6.5 11.5 12.5 5"></polyline>
                   </svg>
                 </div>
-                <span className="font-['Inter'] text-[15px] text-[#211D3B]">
+                <span className=" text-[15px] text-on-surface">
                   Phân tích lợi nhuận theo kênh
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-[#5B3FD9] flex items-center justify-center shrink-0">
+                <div className="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center shrink-0">
                   <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 16 16">
                     <polyline points="3.5 8.5 6.5 11.5 12.5 5"></polyline>
                   </svg>
                 </div>
-                <span className="font-['Inter'] text-[15px] text-[#211D3B]">
+                <span className=" text-[15px] text-on-surface">
                   Trợ lý AI bôi đen để hỏi
                 </span>
               </div>
@@ -102,10 +102,10 @@ export const RegisterScreen: React.FC = () => {
         <div className="flex items-center justify-center p-8 md:p-12 bg-white overflow-y-auto min-h-screen">
           <div className="w-full max-w-[400px] py-4">
             {/* Header */}
-            <h1 className="font-['Be_Vietnam_Pro'] font-semibold text-[28px] text-[#211D3B] leading-tight">
+            <h1 className="font-heading font-semibold text-[28px] text-on-surface leading-tight">
               Tạo tài khoản
             </h1>
-            <p className="font-['Inter'] text-[14px] text-[#6B6785] mt-2 mb-6">
+            <p className=" text-[14px] text-on-surface-muted mt-2 mb-6">
               Bắt đầu miễn phí, nâng cấp khi bạn cần
             </p>
 
@@ -113,11 +113,11 @@ export const RegisterScreen: React.FC = () => {
             <form onSubmit={handleSubmit}>
               {/* Input 1: Họ và tên */}
               <div>
-                <label className="block text-[14px] font-medium text-[#211D3B] mb-1.5 font-['Inter']" htmlFor="full-name">
+                <label className="block text-[14px] font-medium text-on-surface mb-1.5 " htmlFor="full-name">
                   Họ và tên
                 </label>
                 <input
-                  className="w-full h-11 px-3.5 rounded-[8px] border border-[#E4E1F0] text-[14px] text-[#211D3B] placeholder:text-[#9E9BAE] outline-none focus:border-[#5B3FD9] focus:ring-1 focus:ring-[#5B3FD9] transition-all font-['Inter']"
+                  className="w-full h-11 px-3.5 rounded-[var(--radius-md)] border border-outline-border text-[14px] text-on-surface placeholder:text-on-surface-muted outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all "
                   id="full-name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -129,11 +129,11 @@ export const RegisterScreen: React.FC = () => {
 
               {/* Input 2: Email */}
               <div className="mt-4">
-                <label className="block text-[14px] font-medium text-[#211D3B] mb-1.5 font-['Inter']" htmlFor="email">
+                <label className="block text-[14px] font-medium text-on-surface mb-1.5 " htmlFor="email">
                   Email
                 </label>
                 <input
-                  className="w-full h-11 px-3.5 rounded-[8px] border border-[#E4E1F0] text-[14px] text-[#211D3B] placeholder:text-[#9E9BAE] outline-none focus:border-[#5B3FD9] focus:ring-1 focus:ring-[#5B3FD9] transition-all font-['Inter']"
+                  className="w-full h-11 px-3.5 rounded-[var(--radius-md)] border border-outline-border text-[14px] text-on-surface placeholder:text-on-surface-muted outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all "
                   id="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -145,11 +145,11 @@ export const RegisterScreen: React.FC = () => {
 
               {/* Input 3: Tên cửa hàng / doanh nghiệp */}
               <div className="mt-4">
-                <label className="block text-[14px] font-medium text-[#211D3B] mb-1.5 font-['Inter']" htmlFor="store-name">
+                <label className="block text-[14px] font-medium text-on-surface mb-1.5 " htmlFor="store-name">
                   Tên cửa hàng / doanh nghiệp
                 </label>
                 <input
-                  className="w-full h-11 px-3.5 rounded-[8px] border border-[#E4E1F0] text-[14px] text-[#211D3B] placeholder:text-[#9E9BAE] outline-none focus:border-[#5B3FD9] focus:ring-1 focus:ring-[#5B3FD9] transition-all font-['Inter']"
+                  className="w-full h-11 px-3.5 rounded-[var(--radius-md)] border border-outline-border text-[14px] text-on-surface placeholder:text-on-surface-muted outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all "
                   id="store-name"
                   value={storeName}
                   onChange={(e) => setStoreName(e.target.value)}
@@ -161,12 +161,12 @@ export const RegisterScreen: React.FC = () => {
 
               {/* Input 4: Mật khẩu */}
               <div className="mt-4">
-                <label className="block text-[14px] font-medium text-[#211D3B] mb-1.5 font-['Inter']" htmlFor="password-input">
+                <label className="block text-[14px] font-medium text-on-surface mb-1.5 " htmlFor="password-input">
                   Mật khẩu
                 </label>
                 <div className="relative flex items-center">
                   <input
-                    className="w-full h-11 pl-3.5 pr-10 rounded-[8px] border border-[#E4E1F0] text-[14px] text-[#211D3B] placeholder:text-[#9E9BAE] outline-none focus:border-[#5B3FD9] focus:ring-1 focus:ring-[#5B3FD9] transition-all font-['Inter']"
+                    className="w-full h-11 pl-3.5 pr-10 rounded-[var(--radius-md)] border border-outline-border text-[14px] text-on-surface placeholder:text-on-surface-muted outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all "
                     id="password-input"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -176,7 +176,7 @@ export const RegisterScreen: React.FC = () => {
                   />
                   <button
                     aria-label="Ẩn/hiện mật khẩu"
-                    className="absolute right-2.5 text-[#6B6785] hover:text-[#211D3B] p-1 flex items-center justify-center transition-colors cursor-pointer"
+                    className="absolute right-2.5 text-on-surface-muted hover:text-on-surface p-1 flex items-center justify-center transition-colors cursor-pointer"
                     id="toggle-password"
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
@@ -198,11 +198,11 @@ export const RegisterScreen: React.FC = () => {
               {/* Password Strength Indicator */}
               <div className="flex items-center gap-2 mt-2 mb-4">
                 <div className="flex items-center gap-1.5 flex-1">
-                  <div className={`h-1.5 rounded-full flex-1 ${strength === 'weak' ? 'bg-red-400' : strength === 'medium' ? 'bg-[#D98E04]' : 'bg-[#12A150]'}`}></div>
-                  <div className={`h-1.5 rounded-full flex-1 ${strength === 'medium' ? 'bg-[#D98E04]' : strength === 'strong' ? 'bg-[#12A150]' : 'bg-[#E4E1F0]'}`}></div>
-                  <div className={`h-1.5 rounded-full flex-1 ${strength === 'strong' ? 'bg-[#12A150]' : 'bg-[#E4E1F0]'}`}></div>
+                  <div className={`h-1.5 rounded-full flex-1 ${strength === 'weak' ? 'bg-red-400' : strength === 'medium' ? 'bg-warning' : 'bg-success'}`}></div>
+                  <div className={`h-1.5 rounded-full flex-1 ${strength === 'medium' ? 'bg-warning' : strength === 'strong' ? 'bg-success' : 'bg-outline-border'}`}></div>
+                  <div className={`h-1.5 rounded-full flex-1 ${strength === 'strong' ? 'bg-success' : 'bg-outline-border'}`}></div>
                 </div>
-                <span className={`text-[12px] font-medium font-['Inter'] shrink-0 ${strength === 'weak' ? 'text-red-500' : strength === 'medium' ? 'text-[#8A5A00]' : 'text-[#0E7A3D]'}`}>
+                <span className={`text-[12px] font-medium  shrink-0 ${strength === 'weak' ? 'text-red-500' : strength === 'medium' ? 'text-warning' : 'text-success'}`}>
                   {strength === 'weak' ? 'Yếu' : strength === 'medium' ? 'Trung bình' : 'Mạnh'}
                 </span>
               </div>
@@ -210,20 +210,20 @@ export const RegisterScreen: React.FC = () => {
               {/* Terms & Privacy Checkbox */}
               <div className="mt-4 flex items-start gap-2.5">
                 <input
-                  className="w-4 h-4 mt-0.5 rounded border border-[#E4E1F0] text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer shrink-0 accent-[#5B3FD9]"
+                  className="w-4 h-4 mt-0.5 rounded border border-outline-border text-primary-container focus:ring-primary-container cursor-pointer shrink-0 accent-primary-container"
                   id="terms"
                   type="checkbox"
                   checked={agreed}
                   onChange={(e) => setAgreed(e.target.checked)}
                   required
                 />
-                <label className="text-[13px] leading-[1.45] text-[#211D3B] font-['Inter'] cursor-pointer" htmlFor="terms">
+                <label className="text-[13px] leading-[1.45] text-on-surface  cursor-pointer" htmlFor="terms">
                   Tôi đồng ý với{' '}
-                  <span className="underline text-[#5B3FD9] font-medium hover:opacity-80">
+                  <span className="underline text-primary-container font-medium hover:opacity-80">
                     Điều khoản sử dụng
                   </span>{' '}
                   và{' '}
-                  <span className="underline text-[#5B3FD9] font-medium hover:opacity-80">
+                  <span className="underline text-primary-container font-medium hover:opacity-80">
                     Chính sách bảo mật
                   </span>
                 </label>
@@ -231,7 +231,7 @@ export const RegisterScreen: React.FC = () => {
 
               {/* Submit Button */}
               <button
-                className="w-full h-11 bg-[#5B3FD9] hover:bg-[#4a32b6] text-white rounded-[8px] font-semibold text-[15px] font-['Inter'] mt-6 transition-colors shadow-sm flex items-center justify-center cursor-pointer active:scale-[0.99] disabled:opacity-60"
+                className="w-full h-11 bg-primary-container hover:bg-primary text-white rounded-[var(--radius-md)] font-semibold text-[15px]  mt-6 transition-colors shadow-sm flex items-center justify-center cursor-pointer active:scale-[0.99] disabled:opacity-60"
                 type="submit"
                 disabled={isSubmitting}
               >
@@ -244,7 +244,7 @@ export const RegisterScreen: React.FC = () => {
             </form>
 
             {serverError && (
-              <div className="mt-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-[13px] text-red-700 font-['Inter']">
+              <div className="mt-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-[13px] text-red-700 ">
                 {serverError}
               </div>
             )}
@@ -252,17 +252,17 @@ export const RegisterScreen: React.FC = () => {
             {/* Divider */}
             <div className="relative my-5 text-center">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[#E4E1F0]"></div>
+                <div className="w-full border-t border-outline-border"></div>
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-white px-3 text-[13px] text-[#6B6785] font-['Inter']">hoặc</span>
+                <span className="bg-white px-3 text-[13px] text-on-surface-muted ">hoặc</span>
               </div>
             </div>
 
             {/* Google Button */}
             <button
               disabled
-              className="w-full h-11 border border-[#E4E1F0] bg-white rounded-[8px] flex items-center justify-center gap-3 text-[#9E9BAE] font-medium text-[14px] font-['Inter'] cursor-not-allowed opacity-60"
+              className="w-full h-11 border border-outline-border bg-white rounded-[var(--radius-md)] flex items-center justify-center gap-3 text-on-surface-muted font-medium text-[14px]  cursor-not-allowed opacity-60"
               type="button"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -275,12 +275,12 @@ export const RegisterScreen: React.FC = () => {
             </button>
 
             {/* Footer Link */}
-            <div className="mt-6 text-center text-[14px] text-[#6B6785] font-['Inter']">
+            <div className="mt-6 text-center text-[14px] text-on-surface-muted ">
               <span>Đã có tài khoản?</span>
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="text-[#5B3FD9] font-semibold ml-1 hover:underline cursor-pointer"
+                className="text-primary-container font-semibold ml-1 hover:underline cursor-pointer"
               >
                 Đăng nhập
               </button>

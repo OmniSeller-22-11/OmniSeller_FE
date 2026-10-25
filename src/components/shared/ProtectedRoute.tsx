@@ -7,8 +7,8 @@ export const ProtectedRoute: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="w-full h-screen flex items-center justify-center bg-[#fdf8ff]">
-        <div className="animate-spin w-8 h-8 border-3 border-[#5B3FD9] border-t-transparent rounded-full" />
+      <div className="w-full h-screen flex items-center justify-center bg-surface">
+        <div className="animate-spin w-8 h-8 border-3 border-primary-container border-t-transparent rounded-full" />
       </div>
     );
   }

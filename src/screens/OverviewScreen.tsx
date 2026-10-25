@@ -22,10 +22,10 @@ const formatVnd = (amount: number): string => {
 const connectionStatusLabel = (status: string): { label: string; color: string; dot: string } => {
   switch (status) {
     case 'connected': return { label: 'Đồng bộ OK', color: 'text-emerald-700', dot: 'bg-emerald-500' };
-    case 'syncing': return { label: 'Đang đồng bộ', color: 'text-[#5B3FD9]', dot: 'bg-[#5B3FD9]' };
-    case 'expired': return { label: 'Hết hạn login', color: 'text-[#8A5A00]', dot: 'bg-amber-500' };
-    case 'error': return { label: 'Lỗi kết nối', color: 'text-[#B42318]', dot: 'bg-red-500' };
-    default: return { label: status, color: 'text-[#6B6785]', dot: 'bg-gray-400' };
+    case 'syncing': return { label: 'Đang đồng bộ', color: 'text-primary-container', dot: 'bg-primary-container' };
+    case 'expired': return { label: 'Hết hạn login', color: 'text-warning', dot: 'bg-amber-500' };
+    case 'error': return { label: 'Lỗi kết nối', color: 'text-error', dot: 'bg-red-500' };
+    default: return { label: status, color: 'text-on-surface-muted', dot: 'bg-gray-400' };
   }
 };
 
@@ -81,22 +81,22 @@ export const OverviewScreen: React.FC = () => {
     : '';
 
   return (
-    <div className="w-full min-h-screen bg-[#fdf8ff] pb-16">
+    <div className="w-full min-h-screen bg-surface pb-16">
       <div className="px-6 py-6 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
         {/* Welcome Banner */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="font-['Be_Vietnam_Pro'] text-[24px] font-bold text-[#1b1735]">
+              <span className="font-heading text-[24px] font-bold text-on-surface">
                 Xin chào, {displayName} 👋
               </span>
               {planName && (
-                <span className="px-2 py-0.5 rounded-full bg-[#E7F7ED] text-[#0E7A3D] text-[11px] font-semibold border border-[#0E7A3D]/20">
+                <span className="px-2 py-0.5 rounded-full bg-success-container text-success text-[11px] font-semibold border border-success/20">
                   Gói {planName}
                 </span>
               )}
             </div>
-            <p className="font-['Inter'] text-[14px] text-[#484555]">
+            <p className=" text-[14px] text-on-surface-variant">
               Tổng quan kinh doanh đa kênh của workspace {workspace?.name || ''}.
             </p>
           </div>
@@ -104,14 +104,14 @@ export const OverviewScreen: React.FC = () => {
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate('/stores')}
-              className="h-10 px-4 rounded-lg bg-white border border-[#E4E1F0] text-[#1b1735] font-['Inter'] text-[13px] font-medium hover:bg-[#ebe5ff] transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="h-10 px-4 rounded-lg bg-white border border-outline-border text-on-surface  text-[13px] font-medium hover:bg-surface-container-high transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <span className="material-symbols-outlined text-[18px]">storefront</span>
               <span>Quản lý {shops.length} gian hàng</span>
             </button>
             <button
               onClick={() => navigate('/ai-tasks')}
-              className="h-10 px-4 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[13px] font-semibold hover:bg-[#431dc1] transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+              className="h-10 px-4 rounded-lg bg-primary-container text-white  text-[13px] font-semibold hover:bg-primary transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[18px]">smart_toy</span>
               <span>Tác vụ AI</span>
@@ -120,17 +120,17 @@ export const OverviewScreen: React.FC = () => {
         </div>
 
         {/* AI Reminders Section */}
-        <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs">
-          <div className="flex items-center justify-between pb-4 border-b border-[#E4E1F0]">
+        <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs">
+          <div className="flex items-center justify-between pb-4 border-b border-outline-border">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#5B3FD9] text-white flex items-center justify-center">
+              <div className="w-7 h-7 rounded-lg bg-primary-container text-white flex items-center justify-center">
                 <span className="material-symbols-outlined text-[17px]">notifications_active</span>
               </div>
-              <h3 className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735]">
+              <h3 className="font-heading text-[16px] font-semibold text-on-surface">
                 AI nhắc việc
               </h3>
               {reminders.length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-[#5B3FD9] text-white text-[11px] font-bold min-w-[20px] text-center">
+                <span className="px-1.5 py-0.5 rounded-full bg-primary-container text-white text-[11px] font-bold min-w-[20px] text-center">
                   {reminders.length}
                 </span>
               )}
@@ -139,13 +139,13 @@ export const OverviewScreen: React.FC = () => {
 
           {reminders.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-center">
-              <span className="material-symbols-outlined text-[40px] text-[#E4E1F0] mb-2">task_alt</span>
-              <p className="font-['Inter'] text-[14px] text-[#6B6785]">
+              <span className="material-symbols-outlined text-[40px] text-outline-border mb-2">task_alt</span>
+              <p className=" text-[14px] text-on-surface-muted">
                 Không có việc nào cần chú ý
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-[#E4E1F0]/60">
+            <div className="divide-y divide-outline-border/60">
               {reminders.map(reminder => {
                 const cfg = severityConfig[reminder.severity] ?? severityConfig.info;
                 return (
@@ -154,16 +154,16 @@ export const OverviewScreen: React.FC = () => {
                       <span className={`material-symbols-outlined text-[18px] ${cfg.color}`}>{cfg.icon}</span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-['Inter'] text-[13px] font-semibold text-[#1b1735]">{reminder.title}</p>
+                      <p className=" text-[13px] font-semibold text-on-surface">{reminder.title}</p>
                       {reminder.subtitle && (
-                        <p className="font-['Inter'] text-[12px] text-[#6B6785] mt-0.5">{reminder.subtitle}</p>
+                        <p className=" text-[12px] text-on-surface-muted mt-0.5">{reminder.subtitle}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {reminder.actionLabel && (
                         <button
                           onClick={() => handleReminderAction(reminder)}
-                          className="h-8 px-3 rounded-lg bg-[#f1ebff] text-[#431dc1] font-['Inter'] text-[12px] font-semibold hover:bg-[#ebe5ff] transition-colors"
+                          className="h-8 px-3 rounded-lg bg-surface-container text-primary  text-[12px] font-semibold hover:bg-surface-container-high transition-colors"
                         >
                           {reminder.actionLabel}
                         </button>
@@ -171,7 +171,7 @@ export const OverviewScreen: React.FC = () => {
                       <button
                         onClick={() => handleDismiss(reminder.id)}
                         disabled={dismissingId === reminder.id}
-                        className="w-8 h-8 rounded-lg text-[#6B6785] hover:text-[#1b1735] hover:bg-[#f1ebff] flex items-center justify-center transition-colors disabled:opacity-50"
+                        className="w-8 h-8 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-container flex items-center justify-center transition-colors disabled:opacity-50"
                         title="Bỏ qua"
                       >
                         <span className="material-symbols-outlined text-[18px]">close</span>
@@ -186,55 +186,55 @@ export const OverviewScreen: React.FC = () => {
 
         {/* 4 KPI Metrics */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-5 rounded-xl border border-[#E4E1F0] shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-[#6B6785]">
-              <span className="font-['Inter'] text-[13px] font-medium">Tổng doanh thu (GMV)</span>
-              <span className="material-symbols-outlined text-[20px] text-[#431dc1]">payments</span>
+          <div className="bg-white p-5 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-on-surface-muted">
+              <span className=" text-[13px] font-medium">Tổng doanh thu (GMV)</span>
+              <span className="material-symbols-outlined text-[20px] text-primary">payments</span>
             </div>
             <div className="mt-3">
-              <span className="font-['Be_Vietnam_Pro'] text-[26px] font-bold text-[#1b1735] tabular-nums">
+              <span className="font-heading text-[26px] font-bold text-on-surface tabular-nums">
                 {loading ? '—' : formatVnd(reportSummary?.totalGmv ?? 0)}
               </span>
             </div>
           </div>
 
-          <div className="bg-white p-5 rounded-xl border border-[#E4E1F0] shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-[#6B6785]">
-              <span className="font-['Inter'] text-[13px] font-medium">Tổng đơn hàng</span>
+          <div className="bg-white p-5 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-on-surface-muted">
+              <span className=" text-[13px] font-medium">Tổng đơn hàng</span>
               <span className="material-symbols-outlined text-[20px] text-[#EE4D2D]">shopping_cart</span>
             </div>
             <div className="mt-3">
-              <span className="font-['Be_Vietnam_Pro'] text-[26px] font-bold text-[#1b1735] tabular-nums">
+              <span className="font-heading text-[26px] font-bold text-on-surface tabular-nums">
                 {loading ? '—' : `${(reportSummary?.totalOrders ?? 0).toLocaleString('vi-VN')} đơn`}
               </span>
             </div>
           </div>
 
-          <div className="bg-white p-5 rounded-xl border border-[#E4E1F0] shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-[#6B6785]">
-              <span className="font-['Inter'] text-[13px] font-medium">Sản phẩm</span>
-              <span className="material-symbols-outlined text-[20px] text-[#12A150]">inventory</span>
+          <div className="bg-white p-5 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-on-surface-muted">
+              <span className=" text-[13px] font-medium">Sản phẩm</span>
+              <span className="material-symbols-outlined text-[20px] text-success">inventory</span>
             </div>
             <div className="mt-3">
-              <span className="font-['Be_Vietnam_Pro'] text-[26px] font-bold text-[#1b1735] tabular-nums">
+              <span className="font-heading text-[26px] font-bold text-on-surface tabular-nums">
                 {loading ? '—' : `${productCount ?? 0} sản phẩm`}
               </span>
             </div>
           </div>
 
-          <div className="bg-white p-5 rounded-xl border border-[#E4E1F0] shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-[#6B6785]">
-              <span className="font-['Inter'] text-[13px] font-medium">Lượt hỏi AI đã dùng</span>
-              <span className="material-symbols-outlined text-[20px] text-[#5B3FD9]">psychology</span>
+          <div className="bg-white p-5 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-on-surface-muted">
+              <span className=" text-[13px] font-medium">Lượt hỏi AI đã dùng</span>
+              <span className="material-symbols-outlined text-[20px] text-primary-container">psychology</span>
             </div>
             <div className="mt-3">
-              <span className="font-['Be_Vietnam_Pro'] text-[26px] font-bold text-[#5B3FD9] tabular-nums">
+              <span className="font-heading text-[26px] font-bold text-primary-container tabular-nums">
                 {loading ? '—' : `${aiUsed} / ${aiQuota}`}
               </span>
               {!loading && aiQuota > 0 && (
-                <div className="flex items-center gap-1.5 mt-1 text-[12px] font-['Inter']">
-                  <span className="text-[#5B3FD9] font-medium">Còn {aiRemaining} lượt</span>
-                  {resetDate && <span className="text-[#6B6785]">· Reset ngày {resetDate}</span>}
+                <div className="flex items-center gap-1.5 mt-1 text-[12px] ">
+                  <span className="text-primary-container font-medium">Còn {aiRemaining} lượt</span>
+                  {resetDate && <span className="text-on-surface-muted">· Reset ngày {resetDate}</span>}
                 </div>
               )}
             </div>
@@ -244,20 +244,20 @@ export const OverviewScreen: React.FC = () => {
         {/* 2-Column Split: Profit Summary & Store Status */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Profit Summary */}
-          <div className="lg:col-span-2 bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs flex flex-col justify-between">
+          <div className="lg:col-span-2 bg-white rounded-xl border border-outline-border p-6 shadow-xs flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-[#E4E1F0]">
+              <div className="flex items-center justify-between pb-4 border-b border-outline-border">
                 <div>
-                  <h3 className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735]">
+                  <h3 className="font-heading text-[16px] font-semibold text-on-surface">
                     Tổng hợp lợi nhuận
                   </h3>
-                  <p className="font-['Inter'] text-[12px] text-[#6B6785] mt-0.5">
+                  <p className=" text-[12px] text-on-surface-muted mt-0.5">
                     Dữ liệu tổng hợp từ các kênh bán hàng
                   </p>
                 </div>
                 <button
                   onClick={() => navigate('/pricing')}
-                  className="font-['Inter'] text-[12px] text-[#431dc1] font-semibold hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                  className=" text-[12px] text-primary font-semibold hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                 >
                   <span>Xem chi tiết</span>
                   <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
@@ -266,29 +266,29 @@ export const OverviewScreen: React.FC = () => {
 
               <div className="py-5 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 rounded-xl bg-[#F6F4FF] border border-[#e5deff]">
-                    <p className="font-['Inter'] text-[12px] text-[#6B6785] mb-1">Tổng doanh thu (GMV)</p>
-                    <p className="font-['Be_Vietnam_Pro'] text-[20px] font-bold text-[#1b1735]">
+                  <div className="p-4 rounded-xl bg-surface-container-low border border-surface-container-highest">
+                    <p className=" text-[12px] text-on-surface-muted mb-1">Tổng doanh thu (GMV)</p>
+                    <p className="font-heading text-[20px] font-bold text-on-surface">
                       {loading ? '—' : formatVnd(reportSummary?.totalGmv ?? 0)}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-[#E7F7ED] border border-[#0E7A3D]/20">
-                    <p className="font-['Inter'] text-[12px] text-[#6B6785] mb-1">Lợi nhuận ròng</p>
-                    <p className="font-['Be_Vietnam_Pro'] text-[20px] font-bold text-[#0E7A3D]">
+                  <div className="p-4 rounded-xl bg-success-container border border-success/20">
+                    <p className=" text-[12px] text-on-surface-muted mb-1">Lợi nhuận ròng</p>
+                    <p className="font-heading text-[20px] font-bold text-success">
                       {loading ? '—' : formatVnd(reportSummary?.totalNetProfit ?? 0)}
                     </p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 rounded-xl bg-white border border-[#E4E1F0]">
-                    <p className="font-['Inter'] text-[12px] text-[#6B6785] mb-1">Tổng đơn hàng</p>
-                    <p className="font-['Be_Vietnam_Pro'] text-[20px] font-bold text-[#1b1735]">
+                  <div className="p-4 rounded-xl bg-white border border-outline-border">
+                    <p className=" text-[12px] text-on-surface-muted mb-1">Tổng đơn hàng</p>
+                    <p className="font-heading text-[20px] font-bold text-on-surface">
                       {loading ? '—' : (reportSummary?.totalOrders ?? 0).toLocaleString('vi-VN')}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-white border border-[#E4E1F0]">
-                    <p className="font-['Inter'] text-[12px] text-[#6B6785] mb-1">ROAS trung bình</p>
-                    <p className="font-['Be_Vietnam_Pro'] text-[20px] font-bold text-[#1b1735]">
+                  <div className="p-4 rounded-xl bg-white border border-outline-border">
+                    <p className=" text-[12px] text-on-surface-muted mb-1">ROAS trung bình</p>
+                    <p className="font-heading text-[20px] font-bold text-on-surface">
                       {loading ? '—' : `${(reportSummary?.avgRoas ?? 0).toFixed(1)}x`}
                     </p>
                   </div>
@@ -296,23 +296,23 @@ export const OverviewScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#F6F4FF] border border-[#e5deff] flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-surface-container-low border border-surface-container-highest flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-[#5B3FD9] text-white flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-primary-container text-white flex items-center justify-center shrink-0">
                   <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
                 </div>
                 <div>
-                  <p className="font-['Inter'] text-[13px] font-semibold text-[#1b1735]">
+                  <p className=" text-[13px] font-semibold text-on-surface">
                     Trợ lý AI bôi đen để hỏi
                   </p>
-                  <p className="font-['Inter'] text-[11px] text-[#6B6785]">
+                  <p className=" text-[11px] text-on-surface-muted">
                     Bôi đen bất kỳ con số hoặc sản phẩm nào để AI giải thích biến động và đề xuất giá
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => navigate('/products')}
-                className="px-3 py-1.5 rounded-lg bg-white border border-[#E4E1F0] text-[#431dc1] font-['Inter'] text-[12px] font-semibold hover:bg-white/80 transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white border border-outline-border text-primary  text-[12px] font-semibold hover:bg-white/80 transition-colors cursor-pointer"
               >
                 Dùng thử
               </button>
@@ -320,15 +320,15 @@ export const OverviewScreen: React.FC = () => {
           </div>
 
           {/* Store Status Card - from real API */}
-          <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs flex flex-col justify-between">
+          <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between pb-3 border-b border-[#E4E1F0]">
-                <h3 className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735]">
+              <div className="flex items-center justify-between pb-3 border-b border-outline-border">
+                <h3 className="font-heading text-[16px] font-semibold text-on-surface">
                   Trạng thái {shops.length} gian hàng
                 </h3>
                 <button
                   onClick={() => navigate('/stores')}
-                  className="font-['Inter'] text-[12px] text-[#431dc1] font-medium hover:underline cursor-pointer"
+                  className=" text-[12px] text-primary font-medium hover:underline cursor-pointer"
                 >
                   Chi tiết
                 </button>
@@ -336,21 +336,21 @@ export const OverviewScreen: React.FC = () => {
 
               {loading ? (
                 <div className="py-6 flex justify-center">
-                  <div className="w-6 h-6 border-2 border-[#5B3FD9] border-t-transparent rounded-full animate-spin" />
+                  <div className="w-6 h-6 border-2 border-primary-container border-t-transparent rounded-full animate-spin" />
                 </div>
               ) : shops.length === 0 ? (
                 <div className="py-6 text-center">
-                  <p className="font-['Inter'] text-[13px] text-[#6B6785]">Chưa kết nối gian hàng nào</p>
+                  <p className=" text-[13px] text-on-surface-muted">Chưa kết nối gian hàng nào</p>
                 </div>
               ) : (
-                <div className="py-3 divide-y divide-[#E4E1F0]/60 space-y-3 font-['Inter'] text-[13px]">
+                <div className="py-3 divide-y divide-outline-border/60 space-y-3  text-[13px]">
                   {shops.map(shop => {
                     const st = connectionStatusLabel(shop.connectionStatus);
                     return (
                       <div key={shop.id} className="pt-2 flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className={`w-2 h-2 rounded-full ${st.dot}`}></span>
-                          <span className="font-medium text-[#1b1735]">{shop.shopName}</span>
+                          <span className="font-medium text-on-surface">{shop.shopName}</span>
                         </div>
                         <span className={`${st.color} font-semibold text-[12px]`}>{st.label}</span>
                       </div>
@@ -360,10 +360,10 @@ export const OverviewScreen: React.FC = () => {
               )}
             </div>
 
-            <div className="mt-4 pt-4 border-t border-[#E4E1F0]">
+            <div className="mt-4 pt-4 border-t border-outline-border">
               <button
                 onClick={() => navigate('/stores')}
-                className="w-full py-2 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[13px] font-semibold hover:bg-[#431dc1] transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                className="w-full py-2 rounded-lg bg-primary-container text-white  text-[13px] font-semibold hover:bg-primary transition-colors flex items-center justify-center gap-1 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[16px]">sync</span>
                 <span>Quản lý gian hàng</span>

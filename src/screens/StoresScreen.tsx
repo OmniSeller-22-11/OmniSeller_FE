@@ -81,11 +81,11 @@ export const StoresScreen: React.FC = () => {
   const attentionCount = stores.filter(s => s.status === 'reconnect_needed' || s.status === 'error').length;
 
   return (
-    <div className="w-full min-h-screen bg-[#fdf8ff] pb-16">
+    <div className="w-full min-h-screen bg-surface pb-16">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-[#211D3B] text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2 font-['Inter'] text-[13px] animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px] text-[#12A150]">check_circle</span>
+        <div className="fixed top-20 right-6 z-50 bg-on-surface text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2  text-[13px] animate-in fade-in slide-in-from-top-2">
+          <span className="material-symbols-outlined text-[18px] text-success">check_circle</span>
           <span>{toastMessage}</span>
         </div>
       )}
@@ -94,17 +94,17 @@ export const StoresScreen: React.FC = () => {
         {/* Header and Action Buttons */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="font-['Be_Vietnam_Pro'] text-[28px] font-bold text-[#1b1735] tracking-tight">
+            <h1 className="font-heading text-[28px] font-bold text-on-surface tracking-tight">
               Quản lý gian hàng & Đồng bộ dữ liệu
             </h1>
-            <p className="font-['Inter'] text-[14px] text-[#484555] mt-0.5">
+            <p className=" text-[14px] text-on-surface-variant mt-0.5">
               Tự động đồng bộ sản phẩm, tồn kho và đơn hàng đa sàn theo chu kỳ
             </p>
           </div>
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate('/settings/activity')}
-              className="h-10 px-4 rounded-lg bg-white text-[#1b1735] font-['Inter'] text-[14px] font-medium hover:bg-[#ebe5ff] transition-colors flex items-center gap-1.5 shadow-sm border border-[#E4E1F0] whitespace-nowrap cursor-pointer"
+              className="h-10 px-4 rounded-lg bg-white text-on-surface  text-[14px] font-medium hover:bg-surface-container-high transition-colors flex items-center gap-1.5 shadow-sm border border-outline-border whitespace-nowrap cursor-pointer"
               type="button"
             >
               <span className="material-symbols-outlined text-[18px]">history</span>
@@ -112,7 +112,7 @@ export const StoresScreen: React.FC = () => {
             </button>
             <button
               onClick={() => setShowConnectModal(true)}
-              className="h-10 px-4 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold hover:bg-[#431dc1] transition-all shadow-sm flex items-center gap-1.5 active:scale-95 whitespace-nowrap cursor-pointer"
+              className="h-10 px-4 rounded-lg bg-primary-container text-white  text-[14px] font-semibold hover:bg-primary transition-all shadow-sm flex items-center gap-1.5 active:scale-95 whitespace-nowrap cursor-pointer"
               type="button"
             >
               <span className="material-symbols-outlined text-[18px]">add</span>
@@ -125,12 +125,12 @@ export const StoresScreen: React.FC = () => {
         {!bannerDismissed && (
           <div className="bg-amber-50 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-sm border border-amber-200">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 text-[#8A5A00]">
+              <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 text-warning">
                 <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
                   warning
                 </span>
               </div>
-              <p className="font-['Inter'] text-[14px] text-amber-900 leading-snug">
+              <p className=" text-[14px] text-amber-900 leading-snug">
                 Shopee • 22.11 Outlet: Phiên đăng nhập đã hết hạn, vui lòng kết nối lại để tiếp tục đồng bộ tồn kho
               </p>
             </div>
@@ -140,7 +140,7 @@ export const StoresScreen: React.FC = () => {
                   const reconnectStore = stores.find(s => s.status === 'reconnect_needed');
                   if (reconnectStore) handleReconnectShop(reconnectStore.id);
                 }}
-                className="h-9 px-4 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[13px] font-semibold hover:bg-[#431dc1] transition-all shadow-sm flex items-center gap-1.5 active:scale-95 whitespace-nowrap cursor-pointer"
+                className="h-9 px-4 rounded-lg bg-primary-container text-white  text-[13px] font-semibold hover:bg-primary transition-all shadow-sm flex items-center gap-1.5 active:scale-95 whitespace-nowrap cursor-pointer"
                 type="button"
               >
                 <span className="material-symbols-outlined text-[18px]">bolt</span>
@@ -157,21 +157,21 @@ export const StoresScreen: React.FC = () => {
         )}
 
         {/* 4 Stat Cards */}
-        <div className="bg-white rounded-xl shadow-sm border border-[#E4E1F0] overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E4E1F0]">
+        <div className="bg-white rounded-xl shadow-sm border border-outline-border overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-outline-border">
           {/* Card 1: Tổng số gian hàng */}
           <div className="p-4 flex items-center justify-between">
             <div className="min-w-0">
-              <span className="font-['Inter'] text-[12px] text-[#6B6785] block font-medium">
+              <span className=" text-[12px] text-on-surface-muted block font-medium">
                 Tổng số gian hàng
               </span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="font-['Be_Vietnam_Pro'] text-[28px] font-bold text-[#1b1735] tabular-nums">
+                <span className="font-heading text-[28px] font-bold text-on-surface tabular-nums">
                   {stores.length}
                 </span>
-                <span className="font-['Inter'] text-[12px] text-[#6B6785]">kết nối</span>
+                <span className=" text-[12px] text-on-surface-muted">kết nối</span>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-[#f1ebff] flex items-center justify-center text-[#431dc1] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0">
               <span className="material-symbols-outlined text-[22px]">store</span>
             </div>
           </div>
@@ -179,17 +179,17 @@ export const StoresScreen: React.FC = () => {
           {/* Card 2: Đang hoạt động tốt */}
           <div className="p-4 flex items-center justify-between">
             <div className="min-w-0">
-              <span className="font-['Inter'] text-[12px] text-[#0E7A3D] block font-medium">
+              <span className=" text-[12px] text-success block font-medium">
                 Đang hoạt động tốt
               </span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="font-['Be_Vietnam_Pro'] text-[28px] font-bold text-[#0E7A3D] tabular-nums">
+                <span className="font-heading text-[28px] font-bold text-success tabular-nums">
                   {activeCount}
                 </span>
-                <span className="font-['Inter'] text-[12px] text-[#6B6785] truncate">kênh</span>
+                <span className=" text-[12px] text-on-surface-muted truncate">kênh</span>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-[#0E7A3D] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-success shrink-0">
               <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>
                 check_circle
               </span>
@@ -199,17 +199,17 @@ export const StoresScreen: React.FC = () => {
           {/* Card 3: Đang đồng bộ */}
           <div className="p-4 flex items-center justify-between">
             <div className="min-w-0">
-              <span className="font-['Inter'] text-[12px] text-[#5B3FD9] block font-medium">
+              <span className=" text-[12px] text-primary-container block font-medium">
                 Đang đồng bộ
               </span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="font-['Be_Vietnam_Pro'] text-[28px] font-bold text-[#5B3FD9] tabular-nums">
+                <span className="font-heading text-[28px] font-bold text-primary-container tabular-nums">
                   {syncingCount}
                 </span>
-                <span className="font-['Inter'] text-[12px] text-[#6B6785] truncate">kênh</span>
+                <span className=" text-[12px] text-on-surface-muted truncate">kênh</span>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-[#ebe5ff] flex items-center justify-center text-[#431dc1] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-primary shrink-0">
               <span className="material-symbols-outlined text-[22px] animate-spin">sync</span>
             </div>
           </div>
@@ -217,17 +217,17 @@ export const StoresScreen: React.FC = () => {
           {/* Card 4: Cần chú ý */}
           <div className="p-4 flex items-center justify-between">
             <div className="min-w-0">
-              <span className="font-['Inter'] text-[12px] text-[#8A5A00] block font-medium">
+              <span className=" text-[12px] text-warning block font-medium">
                 Cần chú ý
               </span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="font-['Be_Vietnam_Pro'] text-[28px] font-bold text-[#8A5A00] tabular-nums">
+                <span className="font-heading text-[28px] font-bold text-warning tabular-nums">
                   {attentionCount}
                 </span>
-                <span className="font-['Inter'] text-[12px] text-[#6B6785] truncate">kênh</span>
+                <span className=" text-[12px] text-on-surface-muted truncate">kênh</span>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-[#8A5A00] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-warning shrink-0">
               <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: "'FILL' 1" }}>
                 error
               </span>
@@ -236,9 +236,9 @@ export const StoresScreen: React.FC = () => {
         </div>
 
         {/* Stores Table List */}
-        <div className="bg-white rounded-xl shadow-sm border border-[#E4E1F0] overflow-hidden flex flex-col">
+        <div className="bg-white rounded-xl shadow-sm border border-outline-border overflow-hidden flex flex-col">
           {/* Header Row */}
-          <div className="hidden lg:grid grid-cols-12 gap-4 px-6 py-3 bg-[#f7f1ff] text-[#6B6785] font-['Inter'] text-[12px] font-semibold select-none border-b border-[#E4E1F0]">
+          <div className="hidden lg:grid grid-cols-12 gap-4 px-6 py-3 bg-surface-container-low text-on-surface-muted  text-[12px] font-semibold select-none border-b border-outline-border">
             <div className="col-span-4">Gian hàng & nền tảng</div>
             <div className="col-span-2">Trạng thái kết nối</div>
             <div className="col-span-2">Lần cập nhật cuối</div>
@@ -247,13 +247,13 @@ export const StoresScreen: React.FC = () => {
           </div>
 
           {/* Row Items */}
-          <div className="flex flex-col divide-y divide-[#E4E1F0]">
+          <div className="flex flex-col divide-y divide-outline-border">
             {loading ? (
               <div className="flex items-center justify-center py-16">
-                <span className="material-symbols-outlined text-[32px] text-[#5B3FD9] animate-spin">progress_activity</span>
+                <span className="material-symbols-outlined text-[32px] text-primary-container animate-spin">progress_activity</span>
               </div>
             ) : stores.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-[#6B6785] font-['Inter'] text-[14px]">
+              <div className="flex flex-col items-center justify-center py-16 text-on-surface-muted  text-[14px]">
                 <span className="material-symbols-outlined text-[40px] mb-2">storefront</span>
                 <span>Chưa có gian hàng nào. Hãy kết nối gian hàng đầu tiên!</span>
               </div>
@@ -269,7 +269,7 @@ export const StoresScreen: React.FC = () => {
                       ? 'bg-amber-50/30 hover:bg-amber-50/60'
                       : store.status === 'error'
                       ? 'bg-red-50/30 hover:bg-red-50/60'
-                      : 'bg-white hover:bg-[#f7f1ff]/50'
+                      : 'bg-white hover:bg-surface-container-low/50'
                   }`}
                 >
                   {/* Column 1: Store info */}
@@ -281,7 +281,7 @@ export const StoresScreen: React.FC = () => {
                             ? 'bg-orange-50 text-[#EE4D2D]'
                             : store.platform === 'tiktok'
                             ? 'bg-stone-100 text-[#161823]'
-                            : 'bg-red-50 text-[#B42318]'
+                            : 'bg-red-50 text-error'
                         }`}
                       >
                         {store.platform === 'shopee' && (
@@ -311,7 +311,7 @@ export const StoresScreen: React.FC = () => {
                         </span>
                       )}
                       {store.status === 'syncing' && (
-                        <span className="absolute -bottom-1 -right-1 w-4 h-4 bg-[#5B3FD9] rounded-full flex items-center justify-center text-white ring-2 ring-white">
+                        <span className="absolute -bottom-1 -right-1 w-4 h-4 bg-primary-container rounded-full flex items-center justify-center text-white ring-2 ring-white">
                           <span className="material-symbols-outlined text-[10px] animate-spin">refresh</span>
                         </span>
                       )}
@@ -324,7 +324,7 @@ export const StoresScreen: React.FC = () => {
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-['Be_Vietnam_Pro'] text-[15px] font-semibold text-[#1b1735] truncate">
+                        <span className="font-heading text-[15px] font-semibold text-on-surface truncate">
                           {store.name}
                         </span>
                         {store.badge && (
@@ -333,7 +333,7 @@ export const StoresScreen: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 text-[#6B6785] font-['Inter'] text-[12px]">
+                      <div className="mt-0.5 text-on-surface-muted  text-[12px]">
                         ID: {store.storeCode}
                       </div>
                     </div>
@@ -342,22 +342,22 @@ export const StoresScreen: React.FC = () => {
                   {/* Column 2: Status */}
                   <div className="col-span-1 lg:col-span-2 flex flex-col justify-center">
                     {store.status === 'connected' && (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[#0E7A3D] font-['Inter'] text-[13px] font-semibold w-max">
-                        <span className="w-2 h-2 rounded-full bg-[#0E7A3D]"></span>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-success  text-[13px] font-semibold w-max">
+                        <span className="w-2 h-2 rounded-full bg-success"></span>
                         {store.statusLabel}
                       </span>
                     )}
 
                     {store.status === 'reconnect_needed' && (
                       <>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-[#8A5A00] font-['Inter'] text-[13px] font-semibold w-max">
-                          <span className="material-symbols-outlined text-[15px] text-[#8A5A00]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-warning  text-[13px] font-semibold w-max">
+                          <span className="material-symbols-outlined text-[15px] text-warning" style={{ fontVariationSettings: "'FILL' 1" }}>
                             warning
                           </span>
                           {store.statusLabel}
                         </span>
                         {store.statusSubtext && (
-                          <span className="font-['Inter'] text-[12px] text-[#8A5A00] mt-1">
+                          <span className=" text-[12px] text-warning mt-1">
                             {store.statusSubtext}
                           </span>
                         )}
@@ -366,15 +366,15 @@ export const StoresScreen: React.FC = () => {
 
                     {store.status === 'syncing' && (
                       <div className="flex flex-col gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#5B3FD9] text-white font-['Inter'] text-[13px] font-semibold w-max shadow-xs">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-white  text-[13px] font-semibold w-max shadow-xs">
                           <span className="material-symbols-outlined text-[13px] animate-spin">
                             progress_activity
                           </span>
                           {store.statusLabel}
                         </span>
-                        <div className="w-32 h-1.5 bg-[#f1ebff] rounded-full overflow-hidden">
+                        <div className="w-32 h-1.5 bg-surface-container rounded-full overflow-hidden">
                           <div
-                            className="bg-[#5B3FD9] h-full rounded-full transition-all duration-500"
+                            className="bg-primary-container h-full rounded-full transition-all duration-500"
                             style={{ width: `${store.syncPercent || 78}%` }}
                           ></div>
                         </div>
@@ -383,12 +383,12 @@ export const StoresScreen: React.FC = () => {
 
                     {store.status === 'error' && (
                       <>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-[#B42318] font-['Inter'] text-[13px] font-semibold w-max">
-                          <span className="w-2 h-2 rounded-full bg-[#B42318]"></span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-error  text-[13px] font-semibold w-max">
+                          <span className="w-2 h-2 rounded-full bg-error"></span>
                           {store.statusLabel}
                         </span>
                         {store.statusSubtext && (
-                          <span className="font-['Inter'] text-[12px] text-[#B42318] mt-1">
+                          <span className=" text-[12px] text-error mt-1">
                             {store.statusSubtext}
                           </span>
                         )}
@@ -398,20 +398,20 @@ export const StoresScreen: React.FC = () => {
 
                   {/* Column 3: Last Sync */}
                   <div className="col-span-1 lg:col-span-2 flex flex-col justify-center">
-                    <span className="font-['Inter'] text-[14px] text-[#1b1735] font-medium">
+                    <span className=" text-[14px] text-on-surface font-medium">
                       {store.lastSyncText}
                     </span>
-                    <span className="font-['Inter'] text-[12px] text-[#6B6785]">
+                    <span className=" text-[12px] text-on-surface-muted">
                       {store.lastSyncSubtext}
                     </span>
                   </div>
 
                   {/* Column 4: Product Count */}
                   <div className="col-span-1 lg:col-span-2 flex lg:flex-col lg:items-end justify-between items-center">
-                    <span className="font-['Inter'] text-[14px] text-[#1b1735] font-semibold tabular-nums">
+                    <span className=" text-[14px] text-on-surface font-semibold tabular-nums">
                       {store.productCount} sản phẩm
                     </span>
-                    <span className="font-['Inter'] text-[12px] text-[#6B6785]">
+                    <span className=" text-[12px] text-on-surface-muted">
                       {store.productSubtext}
                     </span>
                   </div>
@@ -422,10 +422,10 @@ export const StoresScreen: React.FC = () => {
                       <button
                         onClick={() => handleUpdateStore(store.id)}
                         disabled={isRefreshing}
-                        className="h-9 px-4 rounded-lg border border-[#E4E1F0] bg-white text-[#1b1735] font-['Inter'] text-[12px] font-semibold hover:bg-[#f7f1ff] transition-colors flex items-center gap-1 whitespace-nowrap shadow-xs cursor-pointer disabled:opacity-60"
+                        className="h-9 px-4 rounded-lg border border-outline-border bg-white text-on-surface  text-[12px] font-semibold hover:bg-surface-container-low transition-colors flex items-center gap-1 whitespace-nowrap shadow-xs cursor-pointer disabled:opacity-60"
                         type="button"
                       >
-                        <span className={`material-symbols-outlined text-[16px] ${isRefreshing ? 'animate-spin text-[#5b3fd9]' : ''}`}>
+                        <span className={`material-symbols-outlined text-[16px] ${isRefreshing ? 'animate-spin text-primary-container' : ''}`}>
                           autorenew
                         </span>
                         <span>{isRefreshing ? 'Đang cập nhật...' : 'Cập nhật ngay'}</span>
@@ -435,7 +435,7 @@ export const StoresScreen: React.FC = () => {
                     {store.status === 'reconnect_needed' && (
                       <button
                         onClick={() => handleReconnectShop(store.id)}
-                        className="h-9 px-4 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[12px] font-semibold hover:bg-[#431dc1] transition-all flex items-center gap-1 whitespace-nowrap shadow-xs active:scale-95 cursor-pointer"
+                        className="h-9 px-4 rounded-lg bg-primary-container text-white  text-[12px] font-semibold hover:bg-primary transition-all flex items-center gap-1 whitespace-nowrap shadow-xs active:scale-95 cursor-pointer"
                         type="button"
                       >
                         <span className="material-symbols-outlined text-[16px]">link</span>
@@ -445,7 +445,7 @@ export const StoresScreen: React.FC = () => {
 
                     {store.status === 'syncing' && (
                       <button
-                        className="h-9 px-4 rounded-lg bg-[#ebe5ff] text-[#484555] opacity-70 font-['Inter'] text-[12px] font-semibold cursor-not-allowed flex items-center gap-1 whitespace-nowrap"
+                        className="h-9 px-4 rounded-lg bg-surface-container-high text-on-surface-variant opacity-70  text-[12px] font-semibold cursor-not-allowed flex items-center gap-1 whitespace-nowrap"
                         disabled
                         type="button"
                       >
@@ -457,7 +457,7 @@ export const StoresScreen: React.FC = () => {
                     {store.status === 'error' && (
                       <button
                         onClick={() => handleReconnectShop(store.id)}
-                        className="h-9 px-4 rounded-lg border border-red-200 bg-red-50 text-[#B42318] font-['Inter'] text-[12px] font-semibold hover:bg-red-100 transition-colors flex items-center gap-1 whitespace-nowrap shadow-xs active:scale-95 cursor-pointer"
+                        className="h-9 px-4 rounded-lg border border-red-200 bg-red-50 text-error  text-[12px] font-semibold hover:bg-red-100 transition-colors flex items-center gap-1 whitespace-nowrap shadow-xs active:scale-95 cursor-pointer"
                         type="button"
                       >
                         <span className="material-symbols-outlined text-[16px]">replay</span>
@@ -471,34 +471,34 @@ export const StoresScreen: React.FC = () => {
           </div>
 
           {/* Table Bottom Footer: Auto-sync frequency */}
-          <div className="px-6 py-4 bg-white flex flex-col md:flex-row items-center justify-between gap-4 border-t border-[#E4E1F0]">
+          <div className="px-6 py-4 bg-white flex flex-col md:flex-row items-center justify-between gap-4 border-t border-outline-border">
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-1.5 text-[#484555] font-['Inter'] text-[13px]">
-                <span className="material-symbols-outlined text-[18px] text-[#431dc1]">schedule</span>
+              <div className="flex items-center gap-1.5 text-on-surface-variant  text-[13px]">
+                <span className="material-symbols-outlined text-[18px] text-primary">schedule</span>
                 <span>Tự động cập nhật mỗi:</span>
               </div>
               <div className="relative inline-block">
                 <select
                   value={syncFrequency}
                   onChange={(e) => setSyncFrequency(e.target.value)}
-                  className="appearance-none bg-[#f1ebff] pl-3 pr-8 py-1.5 rounded-lg font-['Inter'] text-[13px] font-semibold text-[#1b1735] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#5b3fd9]/20 transition-all border border-transparent"
+                  className="appearance-none bg-surface-container pl-3 pr-8 py-1.5 rounded-lg  text-[13px] font-semibold text-on-surface cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-container/20 transition-all border border-transparent"
                 >
                   <option value="15m">15 phút</option>
                   <option value="1h">1 giờ</option>
                   <option value="6h">6 giờ</option>
                 </select>
-                <span className="material-symbols-outlined text-[16px] text-[#484555] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                <span className="material-symbols-outlined text-[16px] text-on-surface-variant absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
                   expand_more
                 </span>
               </div>
-              <span className="text-[#c9c4d7] hidden sm:inline">•</span>
-              <span className="font-['Inter'] text-[13px] text-[#6B6785]">
-                Tần suất quét: <strong className="text-[#1b1735] font-semibold">{syncFrequency === "15m" ? "Mỗi 15 phút" : syncFrequency === "1h" ? "Mỗi 1 giờ" : syncFrequency === "6h" ? "Mỗi 6 giờ" : "Thủ công"}</strong>
+              <span className="text-outline-variant hidden sm:inline">•</span>
+              <span className=" text-[13px] text-on-surface-muted">
+                Tần suất quét: <strong className="text-on-surface font-semibold">{syncFrequency === "15m" ? "Mỗi 15 phút" : syncFrequency === "1h" ? "Mỗi 1 giờ" : syncFrequency === "6h" ? "Mỗi 6 giờ" : "Thủ công"}</strong>
               </span>
             </div>
 
-            <div className="text-[12px] text-[#6B6785] font-['Inter'] flex items-center gap-1">
-              <span className="material-symbols-outlined text-[16px] text-[#0E7A3D]">verified</span>
+            <div className="text-[12px] text-on-surface-muted  flex items-center gap-1">
+              <span className="material-symbols-outlined text-[16px] text-success">verified</span>
               <span>Chuẩn đồng bộ Webhook 2 chiều thời gian thực</span>
             </div>
           </div>
@@ -507,24 +507,24 @@ export const StoresScreen: React.FC = () => {
 
       {/* Connect Store Modal */}
       {showConnectModal && (
-        <div className="fixed inset-0 bg-[#312c4b]/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-inverse-surface/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4E1F0]">
+            <div className="flex items-center justify-between pb-3 border-b border-outline-border">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#5B3FD9]">add_business</span>
-                <h3 className="font-['Be_Vietnam_Pro'] font-bold text-[18px] text-[#1b1735]">
+                <span className="material-symbols-outlined text-primary-container">add_business</span>
+                <h3 className="font-heading font-bold text-[18px] text-on-surface">
                   Thêm kết nối gian hàng mới
                 </h3>
               </div>
               <button
                 onClick={() => setShowConnectModal(false)}
-                className="text-[#6B6785] hover:text-[#1b1735]"
+                className="text-on-surface-muted hover:text-on-surface"
               >
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
 
-            <p className="font-['Inter'] text-[13px] text-[#484555]">
+            <p className=" text-[13px] text-on-surface-variant">
               Chọn sàn thương mại điện tử hoặc nền tảng website bạn muốn liên kết với OmniSeller:
             </p>
 
@@ -542,12 +542,12 @@ export const StoresScreen: React.FC = () => {
                     showToast('Không thể kết nối Shopee. Vui lòng thử lại.');
                   }
                 }}
-                className="p-4 rounded-xl border border-[#E4E1F0] hover:border-[#EE4D2D] hover:bg-orange-50/30 flex flex-col items-center gap-2 transition-all cursor-pointer"
+                className="p-4 rounded-xl border border-outline-border hover:border-[#EE4D2D] hover:bg-orange-50/30 flex flex-col items-center gap-2 transition-all cursor-pointer"
               >
                 <div className="w-10 h-10 rounded-lg bg-orange-50 text-[#EE4D2D] flex items-center justify-center">
                   <span className="material-symbols-outlined text-[24px]">shopping_bag</span>
                 </div>
-                <span className="font-['Inter'] text-[13px] font-semibold text-[#1b1735]">Shopee</span>
+                <span className=" text-[13px] font-semibold text-on-surface">Shopee</span>
               </button>
 
               <button
@@ -563,12 +563,12 @@ export const StoresScreen: React.FC = () => {
                     showToast('Không thể kết nối TikTok Shop. Vui lòng thử lại.');
                   }
                 }}
-                className="p-4 rounded-xl border border-[#E4E1F0] hover:border-black hover:bg-stone-50 flex flex-col items-center gap-2 transition-all cursor-pointer"
+                className="p-4 rounded-xl border border-outline-border hover:border-black hover:bg-stone-50 flex flex-col items-center gap-2 transition-all cursor-pointer"
               >
                 <div className="w-10 h-10 rounded-lg bg-stone-100 text-[#161823] flex items-center justify-center">
                   <span className="material-symbols-outlined text-[24px]">storefront</span>
                 </div>
-                <span className="font-['Inter'] text-[13px] font-semibold text-[#1b1735]">TikTok Shop</span>
+                <span className=" text-[13px] font-semibold text-on-surface">TikTok Shop</span>
               </button>
 
               <button
@@ -584,12 +584,12 @@ export const StoresScreen: React.FC = () => {
                     showToast('Không thể kết nối Website. Vui lòng thử lại.');
                   }
                 }}
-                className="p-4 rounded-xl border border-[#E4E1F0] hover:border-[#B45309] hover:bg-amber-50/30 flex flex-col items-center gap-2 transition-all cursor-pointer"
+                className="p-4 rounded-xl border border-outline-border hover:border-warning hover:bg-amber-50/30 flex flex-col items-center gap-2 transition-all cursor-pointer"
               >
-                <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#B45309] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-amber-50 text-warning flex items-center justify-center">
                   <span className="material-symbols-outlined text-[24px]">language</span>
                 </div>
-                <span className="font-['Inter'] text-[13px] font-semibold text-[#1b1735]">Website</span>
+                <span className=" text-[13px] font-semibold text-on-surface">Website</span>
               </button>
             </div>
 
@@ -597,7 +597,7 @@ export const StoresScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowConnectModal(false)}
-                className="px-4 py-2 rounded-lg bg-[#f7f1ff] text-[#484555] font-['Inter'] text-[13px]"
+                className="px-4 py-2 rounded-lg bg-surface-container-low text-on-surface-variant  text-[13px]"
               >
                 Đóng
               </button>

@@ -28,25 +28,25 @@ export const ContentCheckScreen: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#fdf8ff] pb-16">
+    <div className="w-full min-h-screen bg-surface pb-16">
       <div className="px-6 py-6 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
         <div>
-          <h1 className="font-['Be_Vietnam_Pro'] text-[28px] font-bold text-[#1b1735] tracking-tight">
+          <h1 className="font-heading text-[28px] font-bold text-on-surface tracking-tight">
             Kiểm tra nội dung
           </h1>
-          <p className="font-['Inter'] text-[14px] text-[#484555] mt-0.5">
+          <p className=" text-[14px] text-on-surface-variant mt-0.5">
             Đánh giá tuân thủ nội dung theo quy chuẩn từng sàn TMĐT
           </p>
         </div>
 
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <div className="animate-spin w-8 h-8 border-3 border-[#5B3FD9] border-t-transparent rounded-full" />
+            <div className="animate-spin w-8 h-8 border-3 border-primary-container border-t-transparent rounded-full" />
           </div>
         ) : checks.length === 0 ? (
-          <div className="bg-white rounded-xl border border-[#E4E1F0] p-12 text-center shadow-sm">
-            <span className="material-symbols-outlined text-[48px] text-[#D4D0E8] mb-3 block">verified</span>
-            <p className="font-['Inter'] text-[15px] text-[#6B6785]">Chưa có kiểm tra nội dung nào</p>
+          <div className="bg-white rounded-xl border border-outline-border p-12 text-center shadow-sm">
+            <span className="material-symbols-outlined text-[48px] text-outline-variant mb-3 block">verified</span>
+            <p className=" text-[15px] text-on-surface-muted">Chưa có kiểm tra nội dung nào</p>
           </div>
         ) : (
           <div className="flex flex-col gap-5">
@@ -62,15 +62,15 @@ export const ContentCheckScreen: React.FC = () => {
               ];
 
               return (
-                <div key={c.id} className="bg-white rounded-xl border border-[#E4E1F0] shadow-sm overflow-hidden">
-                  <div className="p-5 border-b border-[#E4E1F0] flex items-center justify-between">
+                <div key={c.id} className="bg-white rounded-xl border border-outline-border shadow-sm overflow-hidden">
+                  <div className="p-5 border-b border-outline-border flex items-center justify-between">
                     <div>
-                      <p className="font-['Inter'] text-[13px] text-[#6B6785]">
+                      <p className=" text-[13px] text-on-surface-muted">
                         Kiểm tra lúc {new Date(c.checkedAt).toLocaleString('vi-VN')}
                       </p>
                     </div>
                     <div className={`flex items-center gap-2 px-3 py-1 rounded-full ${scoreBg}`}>
-                      <span className={`font-['Be_Vietnam_Pro'] text-[18px] font-bold ${scoreColor} tabular-nums`}>
+                      <span className={`font-heading text-[18px] font-bold ${scoreColor} tabular-nums`}>
                         {c.score}/{c.maxScore}
                       </span>
                     </div>
@@ -81,10 +81,10 @@ export const ContentCheckScreen: React.FC = () => {
                       {criteria.map(cr => {
                         const ri = resultIcon(cr.result);
                         return (
-                          <div key={cr.label} className="flex flex-col items-center gap-1.5 p-3 rounded-lg bg-[#fdf8ff]">
+                          <div key={cr.label} className="flex flex-col items-center gap-1.5 p-3 rounded-lg bg-surface">
                             <span className={`material-symbols-outlined text-[24px] ${ri.color}`}>{ri.icon}</span>
-                            <span className="font-['Inter'] text-[12px] font-medium text-[#1b1735]">{cr.label}</span>
-                            <span className={`font-['Inter'] text-[11px] font-semibold ${ri.color}`}>{resultLabel(cr.result)}</span>
+                            <span className=" text-[12px] font-medium text-on-surface">{cr.label}</span>
+                            <span className={` text-[11px] font-semibold ${ri.color}`}>{resultLabel(cr.result)}</span>
                           </div>
                         );
                       })}
@@ -92,7 +92,7 @@ export const ContentCheckScreen: React.FC = () => {
 
                     {c.seoKeywordsDetail && (c.seoKeywordsDetail as Record<string, string[]>).missing?.length > 0 && (
                       <div className="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200">
-                        <p className="font-['Inter'] text-[12px] font-semibold text-amber-800 mb-1">Từ khóa SEO còn thiếu:</p>
+                        <p className=" text-[12px] font-semibold text-amber-800 mb-1">Từ khóa SEO còn thiếu:</p>
                         <div className="flex flex-wrap gap-1.5">
                           {((c.seoKeywordsDetail as Record<string, string[]>).missing).map((kw: string) => (
                             <span key={kw} className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-medium">

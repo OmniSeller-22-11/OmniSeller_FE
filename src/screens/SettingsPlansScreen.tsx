@@ -69,42 +69,42 @@ export const SettingsPlansScreen: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#fdf8ff] pb-16">
+    <div className="w-full min-h-screen bg-surface pb-16">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-[#211D3B] text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2 font-['Inter'] text-[13px] animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px] text-[#12A150]">check_circle</span>
+        <div className="fixed top-20 right-6 z-50 bg-on-surface text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2  text-[13px] animate-in fade-in slide-in-from-top-2">
+          <span className="material-symbols-outlined text-[18px] text-success">check_circle</span>
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Section Header & Navigation Tabs */}
-      <div className="w-full px-6 pt-6 bg-[#fdf8ff]">
+      <div className="w-full px-6 pt-6 bg-surface">
         <div className="max-w-[1440px] mx-auto">
           <div className="flex flex-col gap-1 pb-4">
-            <div className="flex items-center gap-2 text-[#6B6785] font-['Inter'] text-[12px]">
+            <div className="flex items-center gap-2 text-on-surface-muted  text-[12px]">
               <span>Hệ thống</span>
               <span className="material-symbols-outlined text-[14px]">chevron_right</span>
               <span>Cài đặt</span>
               <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-              <span className="text-[#431dc1] font-medium">Gói dịch vụ & Bản quyền</span>
+              <span className="text-primary font-medium">Gói dịch vụ & Bản quyền</span>
             </div>
-            <h1 className="font-['Be_Vietnam_Pro'] text-[28px] text-[#1b1735] font-bold">
+            <h1 className="font-heading text-[28px] text-on-surface font-bold">
               Cài đặt hệ thống
             </h1>
           </div>
 
-          <nav aria-label="Cài đặt tabs" className="flex items-center gap-8 border-b border-[#E4E1F0]">
+          <nav aria-label="Cài đặt tabs" className="flex items-center gap-8 border-b border-outline-border">
             <button
               onClick={() => navigate('/settings/staff')}
-              className="pb-3 text-[#484555] hover:text-[#1b1735] font-['Inter'] text-[14px] transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="pb-3 text-on-surface-variant hover:text-on-surface  text-[14px] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]">badge</span>
               <span>Nhân viên</span>
             </button>
             <button
               aria-current="page"
-              className="pb-3 text-[#431dc1] font-semibold font-['Inter'] text-[14px] border-b-2 border-[#431dc1] -mb-px flex items-center gap-1.5 cursor-default"
+              className="pb-3 text-primary font-semibold  text-[14px] border-b-2 border-primary -mb-px flex items-center gap-1.5 cursor-default"
             >
               <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
                 workspace_premium
@@ -113,7 +113,7 @@ export const SettingsPlansScreen: React.FC = () => {
             </button>
             <button
               onClick={() => navigate('/settings/activity')}
-              className="pb-3 text-[#484555] hover:text-[#1b1735] font-['Inter'] text-[14px] transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="pb-3 text-on-surface-variant hover:text-on-surface  text-[14px] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]">history</span>
               <span>Nhật ký hoạt động</span>
@@ -126,49 +126,49 @@ export const SettingsPlansScreen: React.FC = () => {
       <div className="w-full px-6 py-8 space-y-8 max-w-[1440px] mx-auto">
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-3 border-[#431dc1] border-t-transparent rounded-full animate-spin" />
+            <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
         <div className="space-y-6">
           {/* Thẻ gói hiện tại */}
-          <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-[#E4E1F0]">
+          <div className="bg-white rounded-xl border border-outline-border p-6 shadow-sm">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-outline-border">
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
-                  <h2 className="font-['Be_Vietnam_Pro'] text-[28px] text-[#1b1735] font-bold">
+                  <h2 className="font-heading text-[28px] text-on-surface font-bold">
                     Gói {subscription?.planName || currentPlan}
                   </h2>
-                  <span className="px-2.5 py-0.5 rounded-full font-['Inter'] text-[12px] bg-[#E7F7ED] text-[#0E7A3D] border border-[#0E7A3D]/20 flex items-center gap-1.5 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#0E7A3D] inline-block"></span>
+                  <span className="px-2.5 py-0.5 rounded-full  text-[12px] bg-success-container text-success border border-success/20 flex items-center gap-1.5 font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-success inline-block"></span>
                     Đang sử dụng
                   </span>
                 </div>
-                <p className="font-['Inter'] text-[14px] text-[#484555]">
+                <p className=" text-[14px] text-on-surface-variant">
                   Tự động hóa bán hàng đa kênh, báo cáo thông minh và kiểm soát tồn kho realtime.
                 </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4 bg-[#f7f1ff] p-4 rounded-xl">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 bg-surface-container-low p-4 rounded-xl">
                 <div className="space-y-0.5">
-                  <span className="font-['Inter'] text-[12px] text-[#6B6785] block">
+                  <span className=" text-[12px] text-on-surface-muted block">
                     Chu kỳ thanh toán
                   </span>
-                  <p className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">
+                  <p className=" text-[14px] font-semibold text-on-surface">
                     {subscription?.currentPeriodEnd
                       ? <>Hạn đến {new Date(subscription.currentPeriodEnd).toLocaleDateString('vi-VN')}</>
                       : 'Đang tải...'}
                   </p>
-                  <span className="font-['Inter'] text-[11px] text-[#6B6785] block leading-tight">
+                  <span className=" text-[11px] text-on-surface-muted block leading-tight">
                     Tự động nhắc gia hạn trước 7 ngày
                   </span>
                 </div>
-                <div className="h-8 w-px bg-[#E4E1F0] hidden sm:block"></div>
+                <div className="h-8 w-px bg-outline-border hidden sm:block"></div>
                 <button
                   onClick={() => {
                     const el = document.getElementById('compare-plans-section');
                     el?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="px-4 h-8 shrink-0 whitespace-nowrap rounded-lg border border-[#431dc1] text-[#431dc1] font-['Inter'] text-[14px] hover:bg-[#ebe5ff] transition-all font-medium cursor-pointer"
+                  className="px-4 h-8 shrink-0 whitespace-nowrap rounded-lg border border-primary text-primary  text-[14px] hover:bg-surface-container-high transition-all font-medium cursor-pointer"
                   type="button"
                 >
                   Đổi gói
@@ -179,60 +179,60 @@ export const SettingsPlansScreen: React.FC = () => {
             {/* 3 Progress Bars */}
             <div className="pt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Stat 1 */}
-              <div className="bg-[#f7f1ff]/60 p-4 rounded-xl space-y-2 border border-[#E4E1F0]/60">
+              <div className="bg-surface-container-low/60 p-4 rounded-xl space-y-2 border border-outline-border/60">
                 <div className="flex items-center justify-between">
-                  <span className="font-['Inter'] text-[12px] text-[#484555] font-medium flex items-center gap-1">
+                  <span className=" text-[12px] text-on-surface-variant font-medium flex items-center gap-1">
                     <span className="material-symbols-outlined text-[16px]">storefront</span>
                     Gian hàng kết nối
                   </span>
-                  <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735] tabular-nums">
-                    {shops.length} / 5 <span className="text-[#6B6785] font-normal">({Math.round(shops.length / 5 * 100)}%)</span>
+                  <span className=" text-[14px] font-semibold text-on-surface tabular-nums">
+                    {shops.length} / 5 <span className="text-on-surface-muted font-normal">({Math.round(shops.length / 5 * 100)}%)</span>
                   </span>
                 </div>
-                <div className="w-full bg-[#e5deff] rounded-full h-2 overflow-hidden">
-                  <div className="bg-[#431dc1] h-2 rounded-full transition-all duration-500" style={{ width: `${Math.round(shops.length / 5 * 100)}%` }}></div>
+                <div className="w-full bg-surface-container-highest rounded-full h-2 overflow-hidden">
+                  <div className="bg-primary h-2 rounded-full transition-all duration-500" style={{ width: `${Math.round(shops.length / 5 * 100)}%` }}></div>
                 </div>
-                <div className="flex justify-between font-['Inter'] text-[11px] text-[#6B6785]">
+                <div className="flex justify-between  text-[11px] text-on-surface-muted">
                   <span>{shops.length > 0 ? shops.map(s => s.shopName).join(', ') : 'Chưa kết nối'}</span>
                   <span>Còn trống {Math.max(0, 5 - shops.length)} gian</span>
                 </div>
               </div>
 
               {/* Stat 2 */}
-              <div className="bg-[#f7f1ff]/60 p-4 rounded-xl space-y-2 border border-[#E4E1F0]/60">
+              <div className="bg-surface-container-low/60 p-4 rounded-xl space-y-2 border border-outline-border/60">
                 <div className="flex items-center justify-between">
-                  <span className="font-['Inter'] text-[12px] text-[#484555] font-medium flex items-center gap-1">
+                  <span className=" text-[12px] text-on-surface-variant font-medium flex items-center gap-1">
                     <span className="material-symbols-outlined text-[16px]">group</span>
                     Tài khoản nhân viên
                   </span>
-                  <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735] tabular-nums">
-                    2 / 3 <span className="text-[#6B6785] font-normal">(66%)</span>
+                  <span className=" text-[14px] font-semibold text-on-surface tabular-nums">
+                    2 / 3 <span className="text-on-surface-muted font-normal">(66%)</span>
                   </span>
                 </div>
-                <div className="w-full bg-[#e5deff] rounded-full h-2 overflow-hidden">
-                  <div className="bg-[#431dc1] h-2 rounded-full transition-all duration-500" style={{ width: '66%' }}></div>
+                <div className="w-full bg-surface-container-highest rounded-full h-2 overflow-hidden">
+                  <div className="bg-primary h-2 rounded-full transition-all duration-500" style={{ width: '66%' }}></div>
                 </div>
-                <div className="flex justify-between font-['Inter'] text-[11px] text-[#6B6785]">
+                <div className="flex justify-between  text-[11px] text-on-surface-muted">
                   <span>Đang dùng 2 vị trí</span>
                   <span>Còn trống 1</span>
                 </div>
               </div>
 
               {/* Stat 3 */}
-              <div className="bg-[#f7f1ff]/60 p-4 rounded-xl space-y-2 border border-[#E4E1F0]/60">
+              <div className="bg-surface-container-low/60 p-4 rounded-xl space-y-2 border border-outline-border/60">
                 <div className="flex items-center justify-between">
-                  <span className="font-['Inter'] text-[12px] text-[#484555] font-medium flex items-center gap-1">
+                  <span className=" text-[12px] text-on-surface-variant font-medium flex items-center gap-1">
                     <span className="material-symbols-outlined text-[16px]">psychology</span>
                     Lượt hỏi Trợ lý AI
                   </span>
-                  <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735] tabular-nums">
-                    {subscription ? `${subscription.aiUsedCount} / ${subscription.aiQuotaMonthly}` : '...'} <span className="text-[#6B6785] font-normal">({subscription ? Math.round((subscription.aiUsedCount / subscription.aiQuotaMonthly) * 100) : 0}%)</span>
+                  <span className=" text-[14px] font-semibold text-on-surface tabular-nums">
+                    {subscription ? `${subscription.aiUsedCount} / ${subscription.aiQuotaMonthly}` : '...'} <span className="text-on-surface-muted font-normal">({subscription ? Math.round((subscription.aiUsedCount / subscription.aiQuotaMonthly) * 100) : 0}%)</span>
                   </span>
                 </div>
-                <div className="w-full bg-[#e5deff] rounded-full h-2 overflow-hidden">
-                  <div className="bg-[#431dc1] h-2 rounded-full transition-all duration-500" style={{ width: `${subscription ? Math.round((subscription.aiUsedCount / subscription.aiQuotaMonthly) * 100) : 0}%` }}></div>
+                <div className="w-full bg-surface-container-highest rounded-full h-2 overflow-hidden">
+                  <div className="bg-primary h-2 rounded-full transition-all duration-500" style={{ width: `${subscription ? Math.round((subscription.aiUsedCount / subscription.aiQuotaMonthly) * 100) : 0}%` }}></div>
                 </div>
-                <div className="flex justify-between font-['Inter'] text-[11px] text-[#6B6785]">
+                <div className="flex justify-between  text-[11px] text-on-surface-muted">
                   <span>{subscription?.aiQuotaResetDate ? `Reset ngày ${new Date(subscription.aiQuotaResetDate).toLocaleDateString('vi-VN')}` : ''}</span>
                   <span>{subscription ? `Còn ${subscription.aiQuotaMonthly - subscription.aiUsedCount} lượt` : ''}</span>
                 </div>
@@ -241,13 +241,13 @@ export const SettingsPlansScreen: React.FC = () => {
           </div>
 
           {/* Bảng so sánh 3 gói chi tiết */}
-          <div className="bg-white rounded-xl border border-[#E4E1F0] overflow-hidden shadow-sm" id="compare-plans-section">
-            <div className="p-6 border-b border-[#E4E1F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="bg-white rounded-xl border border-outline-border overflow-hidden shadow-sm" id="compare-plans-section">
+            <div className="p-6 border-b border-outline-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h3 className="font-['Be_Vietnam_Pro'] text-[20px] text-[#1b1735] font-semibold">
+                <h3 className="font-heading text-[20px] text-on-surface font-semibold">
                   Bảng so sánh chi tiết tính năng
                 </h3>
-                <p className="font-['Inter'] text-[12px] text-[#484555]">
+                <p className=" text-[12px] text-on-surface-variant">
                   Lựa chọn cấu hình phù hợp với quy mô doanh nghiệp bán hàng đa kênh
                 </p>
               </div>
@@ -256,131 +256,131 @@ export const SettingsPlansScreen: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-[#E4E1F0] bg-[#f7f1ff]/40">
-                    <th className="py-4 px-6 w-2/5 font-['Inter'] text-[14px] text-[#484555] font-semibold">
+                  <tr className="border-b border-outline-border bg-surface-container-low/40">
+                    <th className="py-4 px-6 w-2/5  text-[14px] text-on-surface-variant font-semibold">
                       TÍNH NĂNG HỆ THỐNG
                     </th>
-                    <th className="py-4 px-4 text-center w-1/5 font-['Inter'] text-[14px] text-[#1b1735]">
-                      <div className="font-['Be_Vietnam_Pro'] text-[16px] text-[#1b1735] font-semibold">
+                    <th className="py-4 px-4 text-center w-1/5  text-[14px] text-on-surface">
+                      <div className="font-heading text-[16px] text-on-surface font-semibold">
                         Standard
                       </div>
-                      <span className="font-['Inter'] text-[12px] text-[#6B6785] font-medium block">
+                      <span className=" text-[12px] text-on-surface-muted font-medium block">
                         299.000₫/tháng
                       </span>
                     </th>
-                    <th className="py-4 px-4 text-center w-1/5 bg-[#431dc1]/5 border-x border-t border-[#431dc1] text-[#431dc1] relative">
-                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#431dc1] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
+                    <th className="py-4 px-4 text-center w-1/5 bg-primary/5 border-x border-t border-primary text-primary relative">
+                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
                         Gói hiện tại
                       </span>
-                      <div className="font-['Be_Vietnam_Pro'] text-[16px] text-[#431dc1] font-bold">
+                      <div className="font-heading text-[16px] text-primary font-bold">
                         Premium
                       </div>
-                      <span className="font-['Inter'] text-[12px] text-[#431dc1] font-semibold block">
+                      <span className=" text-[12px] text-primary font-semibold block">
                         699.000₫/tháng
                       </span>
                     </th>
-                    <th className="py-4 px-4 text-center w-1/5 font-['Inter'] text-[14px] text-[#1b1735]">
-                      <div className="font-['Be_Vietnam_Pro'] text-[16px] text-[#1b1735] font-semibold">
+                    <th className="py-4 px-4 text-center w-1/5  text-[14px] text-on-surface">
+                      <div className="font-heading text-[16px] text-on-surface font-semibold">
                         Highclass
                       </div>
-                      <span className="font-['Inter'] text-[12px] text-[#6B6785] font-medium block">
+                      <span className=" text-[12px] text-on-surface-muted font-medium block">
                         1.499.000₫/tháng
                       </span>
                     </th>
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-[#E4E1F0] font-['Inter'] text-[14px]">
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Quản lý gian hàng</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-[#1b1735]">2</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-[#431dc1] bg-[#431dc1]/5 border-x border-[#431dc1]">5</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-[#1b1735]">10</td>
+                <tbody className="divide-y divide-outline-border  text-[14px]">
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Quản lý gian hàng</td>
+                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">2</td>
+                    <td className="py-3.5 px-4 text-center font-bold text-primary bg-primary/5 border-x border-primary">5</td>
+                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">10</td>
                   </tr>
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Nhân viên</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-[#1b1735]">1</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-[#431dc1] bg-[#431dc1]/5 border-x border-[#431dc1]">3</td>
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Nhân viên</td>
+                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">1</td>
+                    <td className="py-3.5 px-4 text-center font-bold text-primary bg-primary/5 border-x border-primary">3</td>
                     <td className="py-3.5 px-4 text-center font-semibold text-emerald-600">Không giới hạn</td>
                   </tr>
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Lượt hỏi AI</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-[#1b1735]">50</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-[#431dc1] bg-[#431dc1]/5 border-x border-[#431dc1]">300</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-[#1b1735]">1.000</td>
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Lượt hỏi AI</td>
+                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">50</td>
+                    <td className="py-3.5 px-4 text-center font-bold text-primary bg-primary/5 border-x border-primary">300</td>
+                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">1.000</td>
                   </tr>
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Tần suất đồng bộ</td>
-                    <td className="py-3.5 px-4 text-center text-[#6B6785] font-medium">60 phút</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-[#431dc1] bg-[#431dc1]/5 border-x border-[#431dc1]">15 phút</td>
-                    <td className="py-3.5 px-4 text-center text-[#1b1735] font-semibold">15 phút</td>
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Tần suất đồng bộ</td>
+                    <td className="py-3.5 px-4 text-center text-on-surface-muted font-medium">60 phút</td>
+                    <td className="py-3.5 px-4 text-center font-bold text-primary bg-primary/5 border-x border-primary">15 phút</td>
+                    <td className="py-3.5 px-4 text-center text-on-surface font-semibold">15 phút</td>
                   </tr>
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Đăng sản phẩm</td>
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Đăng sản phẩm</td>
                     <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
                       <span className="material-symbols-outlined text-[20px]">check_circle</span>
                     </td>
-                    <td className="py-3.5 px-4 text-center text-[#431dc1] font-bold bg-[#431dc1]/5 border-x border-[#431dc1]">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Kiểm tra nội dung AI</td>
-                    <td className="py-3.5 px-4 text-center text-[#6B6785]/40">
-                      <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-[#431dc1] font-bold bg-[#431dc1]/5 border-x border-[#431dc1]">
+                    <td className="py-3.5 px-4 text-center text-primary font-bold bg-primary/5 border-x border-primary">
                       <span className="material-symbols-outlined text-[20px]">check_circle</span>
                     </td>
                     <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
                       <span className="material-symbols-outlined text-[20px]">check_circle</span>
                     </td>
                   </tr>
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Định giá thông minh</td>
-                    <td className="py-3.5 px-4 text-center text-[#6B6785]/40">
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Kiểm tra nội dung AI</td>
+                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
                       <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
                     </td>
-                    <td className="py-3.5 px-4 text-center text-[#431dc1] font-bold bg-[#431dc1]/5 border-x border-[#431dc1]">
+                    <td className="py-3.5 px-4 text-center text-primary font-bold bg-primary/5 border-x border-primary">
                       <span className="material-symbols-outlined text-[20px]">check_circle</span>
                     </td>
                     <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
                       <span className="material-symbols-outlined text-[20px]">check_circle</span>
                     </td>
                   </tr>
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Báo cáo chuyên sâu</td>
-                    <td className="py-3.5 px-4 text-center text-[#6B6785]/40">
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Định giá thông minh</td>
+                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
                       <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
                     </td>
-                    <td className="py-3.5 px-4 text-center text-[#431dc1] font-bold bg-[#431dc1]/5 border-x border-[#431dc1]">
+                    <td className="py-3.5 px-4 text-center text-primary font-bold bg-primary/5 border-x border-primary">
                       <span className="material-symbols-outlined text-[20px]">check_circle</span>
                     </td>
                     <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
                       <span className="material-symbols-outlined text-[20px]">check_circle</span>
                     </td>
                   </tr>
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Tối ưu Quảng cáo AI</td>
-                    <td className="py-3.5 px-4 text-center text-[#6B6785]/40">
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Báo cáo chuyên sâu</td>
+                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
                       <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
                     </td>
-                    <td className="py-3.5 px-4 text-center text-[#6B6785]/40 bg-[#431dc1]/5 border-x border-[#431dc1]">
+                    <td className="py-3.5 px-4 text-center text-primary font-bold bg-primary/5 border-x border-primary">
+                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
+                    </td>
+                    <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
+                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
+                    </td>
+                  </tr>
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Tối ưu Quảng cáo AI</td>
+                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
+                      <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
+                    </td>
+                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40 bg-primary/5 border-x border-primary">
                       <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
                     </td>
                     <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
                       <span className="material-symbols-outlined text-[20px]">check_circle</span>
                     </td>
                   </tr>
-                  <tr className="hover:bg-[#f7f1ff]/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-[#1b1735]">Khuyến mãi & Flash-sale</td>
-                    <td className="py-3.5 px-4 text-center text-[#6B6785]/40">
+                  <tr className="hover:bg-surface-container-low/30 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-on-surface">Khuyến mãi & Flash-sale</td>
+                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
                       <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
                     </td>
-                    <td className="py-3.5 px-4 text-center text-[#6B6785]/40 bg-[#431dc1]/5 border-x border-[#431dc1]">
+                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40 bg-primary/5 border-x border-primary">
                       <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
                     </td>
                     <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
@@ -390,22 +390,22 @@ export const SettingsPlansScreen: React.FC = () => {
                 </tbody>
 
                 <tfoot>
-                  <tr className="bg-[#f7f1ff]/30 border-t border-[#E4E1F0]">
-                    <td className="py-4 px-6 font-['Inter'] text-[14px] text-[#484555] font-medium">
+                  <tr className="bg-surface-container-low/30 border-t border-outline-border">
+                    <td className="py-4 px-6  text-[14px] text-on-surface-variant font-medium">
                       Thao tác gói
                     </td>
                     <td className="py-4 px-4 text-center">
                       <button
                         onClick={() => handleOpenConfirm('Standard')}
-                        className="h-10 px-4 rounded-lg border border-[#E4E1F0] text-[#1b1735] hover:bg-[#ebe5ff] font-['Inter'] text-[14px] font-medium transition-colors cursor-pointer active:scale-98"
+                        className="h-10 px-4 rounded-lg border border-outline-border text-on-surface hover:bg-surface-container-high  text-[14px] font-medium transition-colors cursor-pointer active:scale-98"
                         type="button"
                       >
                         Hạ về gói này
                       </button>
                     </td>
-                    <td className="py-4 px-4 text-center bg-[#431dc1]/5 border-x border-b border-[#431dc1]">
+                    <td className="py-4 px-4 text-center bg-primary/5 border-x border-b border-primary">
                       <button
-                        className="h-10 px-4 rounded-lg bg-[#431dc1]/10 text-[#431dc1] font-['Inter'] text-[14px] font-bold cursor-default"
+                        className="h-10 px-4 rounded-lg bg-primary/10 text-primary  text-[14px] font-bold cursor-default"
                         disabled
                         type="button"
                       >
@@ -415,7 +415,7 @@ export const SettingsPlansScreen: React.FC = () => {
                     <td className="py-4 px-4 text-center">
                       <button
                         onClick={() => handleOpenConfirm('Highclass')}
-                        className="h-10 px-4 rounded-lg bg-[#431dc1] text-white font-['Inter'] text-[14px] shadow-sm hover:bg-[#5b3fd9] font-medium transition-colors cursor-pointer active:scale-98"
+                        className="h-10 px-4 rounded-lg bg-primary text-white  text-[14px] shadow-sm hover:bg-primary-container font-medium transition-colors cursor-pointer active:scale-98"
                         type="button"
                       >
                         Nâng cấp Highclass
@@ -432,26 +432,26 @@ export const SettingsPlansScreen: React.FC = () => {
 
       {/* Confirmation Modal */}
       {confirmModal.isOpen && (
-        <div className="fixed inset-0 bg-[#312c4b]/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-inverse-surface/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-2 border-b border-[#E4E1F0]">
+            <div className="flex items-center justify-between pb-2 border-b border-outline-border">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#431dc1]">
+                <span className="material-symbols-outlined text-primary">
                   {confirmModal.isDowngrade ? 'published_with_changes' : 'upgrade'}
                 </span>
-                <h3 className="font-['Be_Vietnam_Pro'] font-bold text-[18px] text-[#1b1735]">
+                <h3 className="font-heading font-bold text-[18px] text-on-surface">
                   Xác nhận chuyển sang gói {confirmModal.targetPlan}
                 </h3>
               </div>
               <button
                 onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-                className="text-[#6B6785] hover:text-[#1b1735] p-1"
+                className="text-on-surface-muted hover:text-on-surface p-1"
               >
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
 
-            <p className="font-['Inter'] text-[14px] text-[#484555] leading-relaxed">
+            <p className=" text-[14px] text-on-surface-variant leading-relaxed">
               {confirmModal.isDowngrade ? (
                 <span>
                   Bạn đang chuẩn bị hạ gói từ <strong>{currentPlan}</strong> về <strong>Standard</strong> ({confirmModal.price}). Số gian hàng tối đa sẽ giảm từ 5 xuống 2, tính năng kiểm tra AI và định giá tự động sẽ bị khóa tạm thời.
@@ -467,14 +467,14 @@ export const SettingsPlansScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-                className="px-4 py-2 rounded-lg bg-[#f7f1ff] text-[#484555] font-['Inter'] text-[13px] font-medium"
+                className="px-4 py-2 rounded-lg bg-surface-container-low text-on-surface-variant  text-[13px] font-medium"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
                 onClick={handleExecutePlanChange}
-                className="px-4 py-2 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[13px] font-semibold hover:bg-[#431dc1] transition-colors"
+                className="px-4 py-2 rounded-lg bg-primary-container text-white  text-[13px] font-semibold hover:bg-primary transition-colors"
               >
                 Xác nhận thay đổi
               </button>

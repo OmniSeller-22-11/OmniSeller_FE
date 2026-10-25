@@ -60,29 +60,29 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({ onClose, onSelectI
   const grouped = groupByDate(items);
 
   return (
-    <div className="w-[400px] bg-white border-l border-[#E4E1F0] flex flex-col h-full shadow-lg">
+    <div className="w-[400px] bg-white border-l border-outline-border flex flex-col h-full shadow-lg">
       {/* Header */}
-      <div className="h-14 px-4 border-b border-[#E4E1F0] flex items-center justify-between shrink-0">
+      <div className="h-14 px-4 border-b border-outline-border flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
-          <button onClick={onClose} className="w-8 h-8 rounded-lg text-[#6B6785] hover:text-[#1b1735] hover:bg-[#f1ebff] flex items-center justify-center transition-colors">
+          <button onClick={onClose} className="w-8 h-8 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-container flex items-center justify-center transition-colors">
             <span className="material-symbols-outlined text-[18px]">arrow_back</span>
           </button>
-          <span className="font-['Be_Vietnam_Pro'] text-[15px] text-[#1b1735] font-semibold">Lịch sử hỏi AI</span>
+          <span className="font-heading text-[15px] text-on-surface font-semibold">Lịch sử hỏi AI</span>
         </div>
-        <button onClick={onClose} className="w-8 h-8 rounded-lg text-[#6B6785] hover:text-[#1b1735] hover:bg-[#f1ebff] flex items-center justify-center transition-colors">
+        <button onClick={onClose} className="w-8 h-8 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-container flex items-center justify-center transition-colors">
           <span className="material-symbols-outlined text-[18px]">close</span>
         </button>
       </div>
 
       {/* Search */}
-      <div className="px-4 py-3 border-b border-[#E4E1F0]">
+      <div className="px-4 py-3 border-b border-outline-border">
         <div className="relative">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#6B6785] text-[18px]">search</span>
+          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-muted text-[18px]">search</span>
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Tìm trong lịch sử"
-            className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E4E1F0] font-['Inter'] text-[13px] focus:border-[#5B3FD9] focus:ring-1 focus:ring-[#5B3FD9] outline-none"
+            className="w-full h-9 pl-9 pr-3 rounded-lg border border-outline-border  text-[13px] focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none"
           />
         </div>
       </div>
@@ -91,14 +91,14 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({ onClose, onSelectI
       <div className="flex-1 overflow-y-auto">
         {loading && (
           <div className="flex items-center justify-center py-8">
-            <div className="animate-spin w-6 h-6 border-2 border-[#5B3FD9] border-t-transparent rounded-full" />
+            <div className="animate-spin w-6 h-6 border-2 border-primary-container border-t-transparent rounded-full" />
           </div>
         )}
 
         {!loading && items.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
-            <span className="material-symbols-outlined text-[40px] text-[#E4E1F0] mb-3">chat_bubble_outline</span>
-            <p className="font-['Inter'] text-[14px] text-[#6B6785]">
+            <span className="material-symbols-outlined text-[40px] text-outline-border mb-3">chat_bubble_outline</span>
+            <p className=" text-[14px] text-on-surface-muted">
               Bạn chưa hỏi AI lần nào. Bôi đen một đoạn chữ hoặc số trên trang để bắt đầu.
             </p>
           </div>
@@ -106,17 +106,17 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({ onClose, onSelectI
 
         {!loading && grouped.map(group => (
           <div key={group.label}>
-            <div className="px-4 py-2 bg-[#fdf8ff]">
-              <span className="font-['Inter'] text-[11px] font-semibold text-[#6B6785] uppercase tracking-wider">{group.label}</span>
+            <div className="px-4 py-2 bg-surface">
+              <span className=" text-[11px] font-semibold text-on-surface-muted uppercase tracking-wider">{group.label}</span>
             </div>
             {group.items.map(item => (
               <button
                 key={item.id}
                 onClick={() => onSelectItem(item)}
-                className="w-full text-left px-4 py-3 hover:bg-[#f7f1ff] transition-colors border-b border-[#E4E1F0]/60 flex flex-col gap-1.5"
+                className="w-full text-left px-4 py-3 hover:bg-surface-container-low transition-colors border-b border-outline-border/60 flex flex-col gap-1.5"
               >
                 <div className="flex items-center justify-between">
-                  <p className="font-['Inter'] text-[13px] text-[#1b1735] font-medium line-clamp-1 flex-1">
+                  <p className=" text-[13px] text-on-surface font-medium line-clamp-1 flex-1">
                     {item.userQuestion}
                   </p>
                   {item.verdict && (
@@ -125,14 +125,14 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({ onClose, onSelectI
                     </span>
                   )}
                 </div>
-                <p className="font-['Inter'] text-[11px] text-[#6B6785] line-clamp-1">
+                <p className=" text-[11px] text-on-surface-muted line-clamp-1">
                   {item.selectedText}
                 </p>
                 <div className="flex items-center gap-2">
                   {item.contextLabel && (
-                    <span className="font-['Inter'] text-[11px] text-[#5B3FD9]">{item.contextLabel}</span>
+                    <span className=" text-[11px] text-primary-container">{item.contextLabel}</span>
                   )}
-                  <span className="font-['Inter'] text-[10px] text-[#6B6785]">
+                  <span className=" text-[10px] text-on-surface-muted">
                     {new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>

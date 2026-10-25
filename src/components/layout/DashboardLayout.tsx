@@ -59,7 +59,7 @@ export const DashboardLayout: React.FC = () => {
   return (
     <div className="min-h-screen">
       {syncToast && (
-        <div className="fixed top-20 right-6 z-50 bg-[#12A150] text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2 font-['Inter'] text-[13px] animate-in fade-in slide-in-from-top-2">
+        <div className="fixed top-20 right-6 z-50 bg-success text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2  text-[13px] animate-in fade-in slide-in-from-top-2">
           <span className="material-symbols-outlined text-[18px]">cloud_done</span>
           <span>Đã đồng bộ nhanh thành công!</span>
         </div>
@@ -73,7 +73,7 @@ export const DashboardLayout: React.FC = () => {
           onNavigate={handleNavigate}
           showSearchBar={currentRoute === 'stores' || currentRoute === 'products'}
         />
-        <main className="w-full pt-16 min-h-screen bg-[#fdf8ff]">
+        <main className="w-full pt-16 min-h-screen bg-surface">
           <Outlet />
         </main>
       </div>

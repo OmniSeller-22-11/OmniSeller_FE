@@ -26,7 +26,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <div className="min-h-screen bg-[#fdf8ff] text-[#1b1735] font-['Inter',sans-serif] selection:bg-[#5b3fd9] selection:text-white">
+        <div className="min-h-screen bg-surface text-on-surface selection:bg-primary-container selection:text-white">
           <Routes>
             <Route path="/login" element={<LoginScreen />} />
             <Route path="/register" element={<RegisterScreen />} />

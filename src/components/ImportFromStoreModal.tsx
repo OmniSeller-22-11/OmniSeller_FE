@@ -53,24 +53,24 @@ export const ImportFromStoreModal: React.FC<ImportFromStoreModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#211D3B]/40 backdrop-blur-[3px] flex items-center justify-center p-4 overflow-y-auto">
-      <div className="relative w-full max-w-[860px] bg-white rounded-2xl shadow-[0_24px_48px_-12px_rgba(33,29,59,0.22)] overflow-hidden flex flex-col my-auto border border-[#E6E4EE]">
+    <div className="fixed inset-0 z-50 bg-on-surface/40 backdrop-blur-[3px] flex items-center justify-center p-4 overflow-y-auto">
+      <div className="relative w-full max-w-[860px] bg-white rounded-2xl shadow-[0_24px_48px_-12px_rgba(33,29,59,0.22)] overflow-hidden flex flex-col my-auto border border-outline-border">
         {/* Header */}
-        <div className="px-6 py-5 bg-white flex items-center justify-between border-b border-[#F0EEF7]">
+        <div className="px-6 py-5 bg-white flex items-center justify-between border-b border-outline-border">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#F1EBFF] text-[#431DC1] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-surface-container text-primary flex items-center justify-center">
               <span className="material-symbols-outlined text-[22px]">cloud_download</span>
             </div>
             <div className="flex flex-col">
-              <h2 className="font-['Be_Vietnam_Pro'] font-bold text-[16px] text-[#1B1735] tracking-tight">
+              <h2 className="font-heading font-bold text-[16px] text-on-surface tracking-tight">
                 Kéo sản phẩm từ sàn TMĐT về OmniSeller
               </h2>
-              <span className="text-[12px] text-[#6B6785]">
+              <span className="text-[12px] text-on-surface-muted">
                 Đồng bộ tự động thông tin tiêu đề, phân loại, giá bán và tồn kho hiện tại
               </span>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="w-9 h-9 rounded-lg flex items-center justify-center text-[#6B6785] hover:text-[#1B1735] hover:bg-[#F1EBFF] transition-colors cursor-pointer">
+          <button type="button" onClick={onClose} className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-muted hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer">
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>
@@ -80,10 +80,10 @@ export const ImportFromStoreModal: React.FC<ImportFromStoreModalProps> = ({
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-[#431DC1] text-white text-[11px] font-bold flex items-center justify-center">1</span>
-                <span className="font-semibold text-[13px] text-[#1B1735]">Chọn gian hàng nguồn để nhập</span>
+                <span className="w-5 h-5 rounded-full bg-primary text-white text-[11px] font-bold flex items-center justify-center">1</span>
+                <span className="font-semibold text-[13px] text-on-surface">Chọn gian hàng nguồn để nhập</span>
               </div>
-              <span className="text-[12px] text-[#6B6785]">{shops.length} gian hàng đang kết nối</span>
+              <span className="text-[12px] text-on-surface-muted">{shops.length} gian hàng đang kết nối</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -96,8 +96,8 @@ export const ImportFromStoreModal: React.FC<ImportFromStoreModalProps> = ({
                     onClick={() => setSelectedShopId(shop.id)}
                     className={`relative flex flex-col p-3.5 rounded-xl cursor-pointer transition-all border ${
                       isSelected
-                        ? 'bg-[#FAF8FF] border-[#431DC1] shadow-xs ring-2 ring-[#431DC1]/20'
-                        : 'bg-[#F8F7FC] border-[#E6E4EE] hover:bg-white'
+                        ? 'bg-surface border-primary shadow-xs ring-2 ring-primary/20'
+                        : 'bg-surface-container-low border-outline-border hover:bg-white'
                     }`}
                   >
                     <div className="flex items-start justify-between">
@@ -109,19 +109,19 @@ export const ImportFromStoreModal: React.FC<ImportFromStoreModalProps> = ({
                           <div className="flex items-center gap-1.5">
                             <span className={`font-bold text-[13px] leading-none ${ch.brandColor}`}>{ch.label}</span>
                             {shop.connectionStatus === 'connected' && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#0E7A3D]" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-success" />
                             )}
                           </div>
-                          <span className="text-[12px] text-[#1B1735] font-semibold truncate mt-0.5">{shop.shopName}</span>
+                          <span className="text-[12px] text-on-surface font-semibold truncate mt-0.5">{shop.shopName}</span>
                         </div>
                       </div>
-                      <div className={`w-4 h-4 rounded-full flex items-center justify-center mt-0.5 ${isSelected ? 'bg-[#431DC1]' : 'border border-[#C9C4D7]'}`}>
+                      <div className={`w-4 h-4 rounded-full flex items-center justify-center mt-0.5 ${isSelected ? 'bg-primary' : 'border border-outline-variant'}`}>
                         {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                       </div>
                     </div>
-                    <div className="mt-3 pt-2.5 flex items-center justify-between text-[#6B6785] text-[12px] border-t border-[#F0EEF7]">
+                    <div className="mt-3 pt-2.5 flex items-center justify-between text-on-surface-muted text-[12px] border-t border-outline-border">
                       <span>Sản phẩm trên sàn</span>
-                      <span className={`font-bold tabular-nums ${isSelected ? 'text-[#431DC1]' : 'text-[#1B1735]'}`}>{shop.productCount ?? 0}</span>
+                      <span className={`font-bold tabular-nums ${isSelected ? 'text-primary' : 'text-on-surface'}`}>{shop.productCount ?? 0}</span>
                     </div>
                   </div>
                 );
@@ -131,40 +131,40 @@ export const ImportFromStoreModal: React.FC<ImportFromStoreModalProps> = ({
 
           {/* Progress bar */}
           {isPulling && (
-            <div className="rounded-xl p-3.5 bg-[#F1EBFF] border border-[#DDD6FE] flex flex-col gap-2 shadow-xs">
+            <div className="rounded-xl p-3.5 bg-surface-container border border-primary-fixed-dim flex flex-col gap-2 shadow-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#431DC1] text-[18px] animate-spin">sync</span>
-                  <span className="text-[13px] text-[#431DC1] font-semibold">
+                  <span className="material-symbols-outlined text-primary text-[18px] animate-spin">sync</span>
+                  <span className="text-[13px] text-primary font-semibold">
                     Đang đồng bộ dữ liệu vào kho master...
                   </span>
                 </div>
-                <span className="text-[13px] text-[#431DC1] font-bold tabular-nums font-mono">{progress}%</span>
+                <span className="text-[13px] text-primary font-bold tabular-nums font-mono">{progress}%</span>
               </div>
               <div className="w-full h-2 rounded-full bg-white overflow-hidden">
-                <div className="h-full bg-[#431DC1] rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
+                <div className="h-full bg-primary rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
               </div>
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-[#F8F7FC] border-t border-[#E6E4EE] flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-[#6B6785] text-[12px]">
-            <span className="w-2 h-2 rounded-full bg-[#431DC1]" />
+        <div className="px-6 py-4 bg-surface-container-low border-t border-outline-border flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-on-surface-muted text-[12px]">
+            <span className="w-2 h-2 rounded-full bg-primary" />
             <span>
-              Gian hàng: <strong className="text-[#1B1735]">{shops.find(s => s.id === selectedShopId)?.shopName ?? '—'}</strong>
+              Gian hàng: <strong className="text-on-surface">{shops.find(s => s.id === selectedShopId)?.shopName ?? '—'}</strong>
             </span>
           </div>
           <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
-            <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl bg-white text-[#1B1735] text-[13px] font-semibold border border-[#E6E4EE] hover:bg-[#F1EBFF] transition-colors cursor-pointer">
+            <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl bg-white text-on-surface text-[13px] font-semibold border border-outline-border hover:bg-surface-container transition-colors cursor-pointer">
               Huỷ
             </button>
             <button
               type="button"
               onClick={handleStartImport}
               disabled={!selectedShopId || isPulling}
-              className="h-10 px-6 rounded-xl bg-[#431DC1] text-white text-[13px] font-semibold flex items-center gap-2 hover:bg-[#5B3FD9] transition-all shadow-sm cursor-pointer disabled:opacity-50"
+              className="h-10 px-6 rounded-xl bg-primary text-white text-[13px] font-semibold flex items-center gap-2 hover:bg-primary-container transition-all shadow-sm cursor-pointer disabled:opacity-50"
             >
               <span className={`material-symbols-outlined text-[18px] ${isPulling ? 'animate-spin' : ''}`}>
                 {isPulling ? 'refresh' : 'sync_alt'}

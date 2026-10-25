@@ -136,20 +136,20 @@ export const AiTasksScreen: React.FC = () => {
     : '—';
 
   return (
-    <div className="w-full min-h-screen bg-[#fdf8ff] pb-16">
+    <div className="w-full min-h-screen bg-surface pb-16">
       <div className="px-6 py-6 flex flex-col gap-6 max-w-[1440px] w-full mx-auto">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-['Be_Vietnam_Pro'] text-[28px] font-bold text-[#1b1735] tracking-tight">
+              <h1 className="font-heading text-[28px] font-bold text-on-surface tracking-tight">
                 Trung tâm Tác vụ AI (OmniSeller AI)
               </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#5B3FD9] text-white font-['Inter'] text-[11px] font-semibold">
+              <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-white  text-[11px] font-semibold">
                 3 công cụ tự động
               </span>
             </div>
-            <p className="font-['Inter'] text-[14px] text-[#484555] mt-0.5">
+            <p className=" text-[14px] text-on-surface-variant mt-0.5">
               Tự động kiểm tra nội dung vi phạm sàn, phân tích biên lợi nhuận ròng và giải đáp thông minh
             </p>
           </div>
@@ -157,7 +157,7 @@ export const AiTasksScreen: React.FC = () => {
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate('/settings/plans')}
-              className="h-10 px-4 rounded-lg bg-white border border-[#E4E1F0] text-[#1b1735] font-['Inter'] text-[13px] font-medium hover:bg-[#ebe5ff] transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="h-10 px-4 rounded-lg bg-white border border-outline-border text-on-surface  text-[13px] font-medium hover:bg-surface-container-high transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
               <span>Hạn mức: {aiQuotaText}</span>
@@ -180,20 +180,20 @@ export const AiTasksScreen: React.FC = () => {
               className={`p-3.5 rounded-xl border ${item.color} flex flex-col items-start gap-1.5 hover:shadow-md transition-all cursor-pointer text-left`}
             >
               <span className="material-symbols-outlined text-[22px]">{item.icon}</span>
-              <span className="font-['Be_Vietnam_Pro'] text-[13px] font-bold">{item.label}</span>
+              <span className="font-heading text-[13px] font-bold">{item.label}</span>
               <span className="text-[11px] opacity-70">{item.desc}</span>
             </button>
           ))}
         </div>
 
         {/* AI Tabs */}
-        <div className="flex items-center gap-2 bg-[#f1ebff] p-1.5 rounded-xl w-fit">
+        <div className="flex items-center gap-2 bg-surface-container p-1.5 rounded-xl w-fit">
           <button
             onClick={() => setActiveTab('content')}
-            className={`px-4 py-2 rounded-lg font-['Inter'] text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-lg  text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'content'
-                ? 'bg-[#5B3FD9] text-white shadow-xs'
-                : 'text-[#484555] hover:text-[#1b1735]'
+                ? 'bg-primary-container text-white shadow-xs'
+                : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             <span className="material-symbols-outlined text-[18px]">verified</span>
@@ -202,10 +202,10 @@ export const AiTasksScreen: React.FC = () => {
 
           <button
             onClick={() => setActiveTab('pricing')}
-            className={`px-4 py-2 rounded-lg font-['Inter'] text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-lg  text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'pricing'
-                ? 'bg-[#5B3FD9] text-white shadow-xs'
-                : 'text-[#484555] hover:text-[#1b1735]'
+                ? 'bg-primary-container text-white shadow-xs'
+                : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             <span className="material-symbols-outlined text-[18px]">query_stats</span>
@@ -214,10 +214,10 @@ export const AiTasksScreen: React.FC = () => {
 
           <button
             onClick={() => setActiveTab('assistant')}
-            className={`px-4 py-2 rounded-lg font-['Inter'] text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-lg  text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'assistant'
-                ? 'bg-[#5B3FD9] text-white shadow-xs'
-                : 'text-[#484555] hover:text-[#1b1735]'
+                ? 'bg-primary-container text-white shadow-xs'
+                : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             <span className="material-symbols-outlined text-[18px]">chat</span>
@@ -229,23 +229,23 @@ export const AiTasksScreen: React.FC = () => {
         {activeTab === 'content' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Trigger panel */}
-            <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs flex flex-col justify-between">
+            <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs flex flex-col justify-between">
               <div>
-                <h3 className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735] mb-1">
+                <h3 className="font-heading text-[16px] font-semibold text-on-surface mb-1">
                   Kiểm duyệt nội dung trước khi đẩy lên sàn
                 </h3>
-                <p className="font-['Inter'] text-[12px] text-[#6B6785] mb-4">
+                <p className=" text-[12px] text-on-surface-muted mb-4">
                   Phát hiện từ khóa nhạy cảm, từ cấm quảng cáo, tuyên bố quá mức gây khóa shop
                 </p>
 
                 <div className="space-y-3">
-                  <label className="block text-[13px] font-medium text-[#1b1735] font-['Inter']">
+                  <label className="block text-[13px] font-medium text-on-surface ">
                     Chọn sản phẩm để quét:
                   </label>
                   <select
                     value={selectedProductId}
                     onChange={(e) => setSelectedProductId(e.target.value)}
-                    className="w-full p-3 rounded-lg border border-[#E4E1F0] font-['Inter'] text-[13px] text-[#1b1735] focus:outline-none focus:border-[#5B3FD9] bg-white"
+                    className="w-full p-3 rounded-lg border border-outline-border  text-[13px] text-on-surface focus:outline-none focus:border-primary-container bg-white"
                   >
                     <option value="">— Chọn sản phẩm —</option>
                     {products.map(p => (
@@ -255,19 +255,19 @@ export const AiTasksScreen: React.FC = () => {
                     ))}
                   </select>
                   {scanError && (
-                    <p className="text-rose-600 text-[12px] font-['Inter']">{scanError}</p>
+                    <p className="text-rose-600 text-[12px] ">{scanError}</p>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t border-[#E4E1F0] mt-4">
-                <span className="font-['Inter'] text-[12px] text-[#6B6785]">
+              <div className="flex items-center justify-between pt-4 border-t border-outline-border mt-4">
+                <span className=" text-[12px] text-on-surface-muted">
                   Hỗ trợ Shopee Mall, TikTok Shop VN & WooCommerce
                 </span>
                 <button
                   onClick={handleTriggerCheck}
                   disabled={!selectedProductId || scanLoading}
-                  className="px-4 py-2 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[13px] font-semibold hover:bg-[#431dc1] transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="px-4 py-2 rounded-lg bg-primary-container text-white  text-[13px] font-semibold hover:bg-primary transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <span className={`material-symbols-outlined text-[18px] ${scanLoading ? 'animate-spin' : ''}`}>
                     {scanLoading ? 'refresh' : 'search_check'}
@@ -278,13 +278,13 @@ export const AiTasksScreen: React.FC = () => {
             </div>
 
             {/* Results Panel */}
-            <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs flex flex-col">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E4E1F0]">
-                <h3 className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735]">
+            <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs flex flex-col">
+              <div className="flex items-center justify-between pb-3 border-b border-outline-border">
+                <h3 className="font-heading text-[16px] font-semibold text-on-surface">
                   Kết quả kiểm tra gần đây
                 </h3>
                 {contentChecks.length > 0 && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#f1ebff] text-[#5B3FD9] text-[11px] font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-primary-container text-[11px] font-semibold">
                     {contentChecks.length} kết quả
                   </span>
                 )}
@@ -292,12 +292,12 @@ export const AiTasksScreen: React.FC = () => {
 
               {contentLoading ? (
                 <div className="flex-1 flex items-center justify-center py-12">
-                  <div className="w-6 h-6 border-2 border-[#5B3FD9] border-t-transparent rounded-full animate-spin" />
+                  <div className="w-6 h-6 border-2 border-primary-container border-t-transparent rounded-full animate-spin" />
                 </div>
               ) : contentChecks.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
-                  <span className="material-symbols-outlined text-[40px] text-[#c4bfdb] mb-2">fact_check</span>
-                  <p className="font-['Inter'] text-[13px] text-[#6B6785]">
+                  <span className="material-symbols-outlined text-[40px] text-outline-variant mb-2">fact_check</span>
+                  <p className=" text-[13px] text-on-surface-muted">
                     Chưa có kết quả kiểm tra nào. Chọn sản phẩm và bấm "Quét vi phạm ngay" để bắt đầu.
                   </p>
                 </div>
@@ -306,13 +306,13 @@ export const AiTasksScreen: React.FC = () => {
                   {contentChecks.slice(0, 10).map(check => (
                     <div
                       key={check.id}
-                      className="p-3 rounded-lg border border-[#E4E1F0] space-y-2"
+                      className="p-3 rounded-lg border border-outline-border space-y-2"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-['Inter'] text-[13px] font-semibold text-[#1b1735]">
+                        <span className=" text-[13px] font-semibold text-on-surface">
                           Điểm: {check.score}/{check.maxScore}
                         </span>
-                        <span className="font-['Inter'] text-[11px] text-[#6B6785]">
+                        <span className=" text-[11px] text-on-surface-muted">
                           {new Date(check.checkedAt).toLocaleDateString('vi-VN')}
                         </span>
                       </div>
@@ -345,27 +345,27 @@ export const AiTasksScreen: React.FC = () => {
 
         {/* Tab 2: Phân tích lợi nhuận theo sản phẩm */}
         {activeTab === 'pricing' && (
-          <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs space-y-6">
+          <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs space-y-6">
             <div>
-              <h3 className="font-['Be_Vietnam_Pro'] text-[18px] font-semibold text-[#1b1735]">
+              <h3 className="font-heading text-[18px] font-semibold text-on-surface">
                 Phân tích lợi nhuận ròng sau chi phí sàn (P&L Breakdown)
               </h3>
-              <p className="font-['Inter'] text-[13px] text-[#6B6785]">
+              <p className=" text-[13px] text-on-surface-muted">
                 Tự động tính phí sàn, phí vận chuyển, chi phí quảng cáo theo từng sản phẩm
               </p>
             </div>
 
             {costLoading ? (
               <div className="flex items-center justify-center py-16">
-                <div className="w-6 h-6 border-2 border-[#5B3FD9] border-t-transparent rounded-full animate-spin" />
+                <div className="w-6 h-6 border-2 border-primary-container border-t-transparent rounded-full animate-spin" />
               </div>
             ) : costProfiles.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center">
-                <span className="material-symbols-outlined text-[48px] text-[#c4bfdb] mb-3">calculate</span>
-                <p className="font-['Inter'] text-[14px] text-[#6B6785] mb-1">
+                <span className="material-symbols-outlined text-[48px] text-outline-variant mb-3">calculate</span>
+                <p className=" text-[14px] text-on-surface-muted mb-1">
                   Chưa có dữ liệu chi phí nào được thiết lập.
                 </p>
-                <p className="font-['Inter'] text-[12px] text-[#9994b0]">
+                <p className=" text-[12px] text-outline">
                   Vào trang chi tiết sản phẩm để cấu hình chi phí sàn, vận chuyển và quảng cáo.
                 </p>
               </div>
@@ -375,37 +375,37 @@ export const AiTasksScreen: React.FC = () => {
                   {costProfiles.map(cp => (
                     <div
                       key={cp.id}
-                      className="p-5 rounded-xl border border-[#E4E1F0] bg-[#fdf8ff] space-y-3"
+                      className="p-5 rounded-xl border border-outline-border bg-surface space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div>
-                          <span className="font-['Be_Vietnam_Pro'] font-bold text-[#1b1735] text-[14px] block">
+                          <span className="font-heading font-bold text-on-surface text-[14px] block">
                             {cp.productName}
                           </span>
-                          <span className="font-['Inter'] text-[11px] text-[#6B6785]">
+                          <span className=" text-[11px] text-on-surface-muted">
                             {cp.productSku} • {cp.shopName}
                           </span>
                         </div>
                       </div>
-                      <div className="space-y-1.5 font-['Inter'] text-[13px]">
+                      <div className="space-y-1.5  text-[13px]">
                         <div className="flex justify-between">
-                          <span className="text-[#6B6785]">Phí sàn:</span>
-                          <span className="text-[#1b1735]">{cp.platformFeePct}%</span>
+                          <span className="text-on-surface-muted">Phí sàn:</span>
+                          <span className="text-on-surface">{cp.platformFeePct}%</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[#6B6785]">Phí vận chuyển:</span>
-                          <span className="text-[#1b1735]">{formatVnd(cp.shippingCost)}</span>
+                          <span className="text-on-surface-muted">Phí vận chuyển:</span>
+                          <span className="text-on-surface">{formatVnd(cp.shippingCost)}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[#6B6785]">Chi phí QC/đơn:</span>
-                          <span className="text-[#1b1735]">{formatVnd(cp.adCostPerOrder)}</span>
+                          <span className="text-on-surface-muted">Chi phí QC/đơn:</span>
+                          <span className="text-on-surface">{formatVnd(cp.adCostPerOrder)}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[#6B6785]">Giá hòa vốn:</span>
+                          <span className="text-on-surface-muted">Giá hòa vốn:</span>
                           <span className="text-amber-600 font-medium">{formatVnd(cp.breakevenPrice)}</span>
                         </div>
-                        <div className="pt-2 border-t border-[#E4E1F0] flex justify-between font-bold text-[14px]">
-                          <span className="text-[#1b1735]">Lợi nhuận ròng:</span>
+                        <div className="pt-2 border-t border-outline-border flex justify-between font-bold text-[14px]">
+                          <span className="text-on-surface">Lợi nhuận ròng:</span>
                           <span className={cp.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
                             {formatVnd(cp.netProfit)} ({cp.netMarginPct.toFixed(1)}%)
                           </span>
@@ -417,9 +417,9 @@ export const AiTasksScreen: React.FC = () => {
 
                 {/* Summary insight */}
                 {costProfiles.length > 0 && (
-                  <div className="p-4 rounded-xl bg-[#f7f1ff] flex items-center gap-3 border border-[#E4E1F0]">
-                    <span className="material-symbols-outlined text-[#431dc1] text-[24px]">insights</span>
-                    <span className="font-['Inter'] text-[13px] text-[#1b1735]">
+                  <div className="p-4 rounded-xl bg-surface-container-low flex items-center gap-3 border border-outline-border">
+                    <span className="material-symbols-outlined text-primary text-[24px]">insights</span>
+                    <span className=" text-[13px] text-on-surface">
                       Biên lợi nhuận trung bình:{' '}
                       <strong>
                         {(costProfiles.reduce((sum, cp) => sum + cp.netMarginPct, 0) / costProfiles.length).toFixed(1)}%
@@ -435,18 +435,18 @@ export const AiTasksScreen: React.FC = () => {
 
         {/* Tab 3: Trợ lý AI bôi đen để hỏi */}
         {activeTab === 'assistant' && (
-          <div className="bg-white rounded-xl border border-[#E4E1F0] p-6 shadow-xs space-y-6">
+          <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs space-y-6">
             <div>
-              <h3 className="font-['Be_Vietnam_Pro'] text-[18px] font-semibold text-[#1b1735]">
+              <h3 className="font-heading text-[18px] font-semibold text-on-surface">
                 Trợ lý AI bôi đen để hỏi (Contextual AI Assistant)
               </h3>
-              <p className="font-['Inter'] text-[13px] text-[#6B6785]">
+              <p className=" text-[13px] text-on-surface-muted">
                 Đặt câu hỏi về doanh thu, chi phí, sản phẩm — AI sẽ phân tích và trả lời dựa trên dữ liệu workspace
               </p>
             </div>
 
             <div className="space-y-3">
-              <label className="block text-[13px] font-medium text-[#1b1735] font-['Inter']">
+              <label className="block text-[13px] font-medium text-on-surface ">
                 Nhập câu hỏi hoặc chọn câu hỏi mẫu:
               </label>
               <div className="flex gap-2">
@@ -456,12 +456,12 @@ export const AiTasksScreen: React.FC = () => {
                   onChange={(e) => setAssistantQuestion(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !isAsking) handleAskAi(); }}
                   placeholder="Ví dụ: Sản phẩm nào có biên lợi nhuận cao nhất?"
-                  className="flex-1 px-4 py-2.5 rounded-lg border border-[#E4E1F0] font-['Inter'] text-[14px] text-[#1b1735] focus:outline-none focus:border-[#5B3FD9]"
+                  className="flex-1 px-4 py-2.5 rounded-lg border border-outline-border  text-[14px] text-on-surface focus:outline-none focus:border-primary-container"
                 />
                 <button
                   onClick={handleAskAi}
                   disabled={isAsking || !assistantQuestion.trim()}
-                  className="px-5 py-2.5 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold hover:bg-[#431dc1] transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="px-5 py-2.5 rounded-lg bg-primary-container text-white  text-[14px] font-semibold hover:bg-primary transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <span className={`material-symbols-outlined text-[18px] ${isAsking ? 'animate-spin' : ''}`}>
                     {isAsking ? 'refresh' : 'send'}
@@ -472,7 +472,7 @@ export const AiTasksScreen: React.FC = () => {
 
               {/* Sample Queries */}
               <div className="flex items-center gap-2 pt-1 flex-wrap">
-                <span className="font-['Inter'] text-[12px] text-[#6B6785]">Gợi ý:</span>
+                <span className=" text-[12px] text-on-surface-muted">Gợi ý:</span>
                 {[
                   'So sánh phí sàn Shopee vs TikTok',
                   'Sản phẩm nào sắp hết hàng trong 7 ngày tới?',
@@ -482,7 +482,7 @@ export const AiTasksScreen: React.FC = () => {
                     key={idx}
                     type="button"
                     onClick={() => setAssistantQuestion(q)}
-                    className="px-2.5 py-1 rounded-full bg-[#f1ebff] hover:bg-[#ebe5ff] text-[#431dc1] font-['Inter'] text-[11px] transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-primary  text-[11px] transition-colors cursor-pointer"
                   >
                     {q}
                   </button>
@@ -492,21 +492,21 @@ export const AiTasksScreen: React.FC = () => {
 
             {/* Answer Display */}
             {isAsking && (
-              <div className="p-5 rounded-xl bg-[#f7f1ff] border border-[#E4E1F0] flex items-center justify-center gap-3 py-10">
-                <div className="w-5 h-5 border-2 border-[#5B3FD9] border-t-transparent rounded-full animate-spin" />
-                <span className="font-['Inter'] text-[13px] text-[#6B6785]">AI đang phân tích...</span>
+              <div className="p-5 rounded-xl bg-surface-container-low border border-outline-border flex items-center justify-center gap-3 py-10">
+                <div className="w-5 h-5 border-2 border-primary-container border-t-transparent rounded-full animate-spin" />
+                <span className=" text-[13px] text-on-surface-muted">AI đang phân tích...</span>
               </div>
             )}
 
             {askError && (
-              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-['Inter'] text-[13px]">
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700  text-[13px]">
                 {askError}
               </div>
             )}
 
             {assistantAnswer && !isAsking && (
-              <div className="p-5 rounded-xl bg-[#f7f1ff] border border-[#E4E1F0] space-y-3">
-                <div className="flex items-center gap-2 text-[#431dc1] font-['Be_Vietnam_Pro'] text-[14px] font-bold">
+              <div className="p-5 rounded-xl bg-surface-container-low border border-outline-border space-y-3">
+                <div className="flex items-center gap-2 text-primary font-heading text-[14px] font-bold">
                   <span className="material-symbols-outlined text-[20px]">psychology</span>
                   <span>Câu trả lời từ OmniSeller AI:</span>
                   {assistantAnswer.verdict && (
@@ -524,17 +524,17 @@ export const AiTasksScreen: React.FC = () => {
                 </div>
 
                 {assistantAnswer.aiReason && (
-                  <p className="font-['Inter'] text-[14px] text-[#1b1735] leading-relaxed whitespace-pre-line">
+                  <p className=" text-[14px] text-on-surface leading-relaxed whitespace-pre-line">
                     {assistantAnswer.aiReason}
                   </p>
                 )}
 
                 {assistantAnswer.aiSuggestion && (
-                  <div className="mt-2 p-3 rounded-lg bg-white border border-[#E4E1F0]">
-                    <span className="font-['Inter'] text-[12px] font-semibold text-[#431dc1] block mb-1">
+                  <div className="mt-2 p-3 rounded-lg bg-white border border-outline-border">
+                    <span className=" text-[12px] font-semibold text-primary block mb-1">
                       Đề xuất:
                     </span>
-                    <p className="font-['Inter'] text-[13px] text-[#484555] whitespace-pre-line">
+                    <p className=" text-[13px] text-on-surface-variant whitespace-pre-line">
                       {assistantAnswer.aiSuggestion}
                     </p>
                   </div>
@@ -543,9 +543,9 @@ export const AiTasksScreen: React.FC = () => {
             )}
 
             {!assistantAnswer && !isAsking && !askError && (
-              <div className="p-5 rounded-xl bg-[#f7f1ff] border border-[#E4E1F0] flex flex-col items-center justify-center py-10 text-center">
-                <span className="material-symbols-outlined text-[40px] text-[#c4bfdb] mb-2">psychology</span>
-                <p className="font-['Inter'] text-[13px] text-[#6B6785]">
+              <div className="p-5 rounded-xl bg-surface-container-low border border-outline-border flex flex-col items-center justify-center py-10 text-center">
+                <span className="material-symbols-outlined text-[40px] text-outline-variant mb-2">psychology</span>
+                <p className=" text-[13px] text-on-surface-muted">
                   Nhập câu hỏi và bấm "Hỏi AI" để nhận phân tích từ OmniSeller AI.
                 </p>
               </div>

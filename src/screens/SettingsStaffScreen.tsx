@@ -125,11 +125,11 @@ export const SettingsStaffScreen: React.FC = () => {
   );
 
   return (
-    <div className="w-full min-h-screen bg-[#fdf8ff] pb-16 relative">
+    <div className="w-full min-h-screen bg-surface pb-16 relative">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-[#211D3B] text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2 font-['Inter'] text-[13px] animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px] text-[#12A150]">check_circle</span>
+        <div className="fixed top-20 right-6 z-50 bg-on-surface text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2  text-[13px] animate-in fade-in slide-in-from-top-2">
+          <span className="material-symbols-outlined text-[18px] text-success">check_circle</span>
           <span>{toastMessage}</span>
         </div>
       )}
@@ -141,29 +141,29 @@ export const SettingsStaffScreen: React.FC = () => {
       >
         {/* Breadcrumb & Navigation Sub-Tabs */}
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-1 text-[#6B6785] font-['Inter'] text-[12px]">
+          <div className="flex items-center gap-1 text-on-surface-muted  text-[12px]">
             <span>Cài đặt hệ thống</span>
             <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-            <span className="text-[#1b1735] font-semibold">Tổ chức & Phân quyền</span>
+            <span className="text-on-surface font-semibold">Tổ chức & Phân quyền</span>
           </div>
 
-          <div className="flex items-center justify-between border-b border-[#E4E1F0] pt-1">
+          <div className="flex items-center justify-between border-b border-outline-border pt-1">
             <nav className="flex items-center gap-8">
               <button
-                className="relative pb-3 font-['Be_Vietnam_Pro'] text-[16px] text-[#431dc1] flex items-center gap-1 font-semibold focus:outline-none cursor-default"
+                className="relative pb-3 font-heading text-[16px] text-primary flex items-center gap-1 font-semibold focus:outline-none cursor-default"
                 type="button"
               >
                 <span className="material-symbols-outlined text-[20px]">group</span>
                 <span>Nhân viên</span>
-                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-[#ebe5ff] text-[#431dc1] font-['Inter'] text-[11px] font-semibold ml-1">
+                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-surface-container-high text-primary  text-[11px] font-semibold ml-1">
                   {staffList.length}
                 </span>
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#5B3FD9] rounded-full"></div>
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-container rounded-full"></div>
               </button>
 
               <button
                 onClick={() => navigate('/settings/plans')}
-                className="relative pb-3 font-['Be_Vietnam_Pro'] text-[16px] text-[#484555] hover:text-[#1b1735] transition-colors flex items-center gap-1 focus:outline-none cursor-pointer"
+                className="relative pb-3 font-heading text-[16px] text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1 focus:outline-none cursor-pointer"
                 type="button"
               >
                 <span className="material-symbols-outlined text-[20px]">workspace_premium</span>
@@ -172,7 +172,7 @@ export const SettingsStaffScreen: React.FC = () => {
 
               <button
                 onClick={() => navigate('/settings/activity')}
-                className="relative pb-3 font-['Be_Vietnam_Pro'] text-[16px] text-[#484555] hover:text-[#1b1735] transition-colors flex items-center gap-1 focus:outline-none cursor-pointer"
+                className="relative pb-3 font-heading text-[16px] text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1 focus:outline-none cursor-pointer"
                 type="button"
               >
                 <span className="material-symbols-outlined text-[20px]">history</span>
@@ -183,27 +183,27 @@ export const SettingsStaffScreen: React.FC = () => {
         </div>
 
         {/* Plan Staff Slot Usage Widget */}
-        <div className="bg-white rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm border border-[#E4E1F0]">
+        <div className="bg-white rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm border border-outline-border">
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-lg bg-[#ebe5ff] flex items-center justify-center text-[#431dc1] shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-primary shrink-0">
               <span className="material-symbols-outlined text-[22px]">badge</span>
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="font-['Inter'] text-[14px] text-[#1b1735] font-medium">
+                <span className=" text-[14px] text-on-surface font-medium">
                   Đã dùng <strong>{staffList.length}/3</strong> tài khoản nhân viên theo gói Premium
                 </span>
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#787586]"></span>
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-outline"></span>
                 <button
                   onClick={() => navigate('/settings/plans')}
-                  className="font-['Inter'] text-[12px] text-[#431dc1] font-semibold hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                  className=" text-[12px] text-primary font-semibold hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                   type="button"
                 >
                   <span>Nâng gói</span>
                   <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
                 </button>
               </div>
-              <p className="font-['Inter'] text-[12px] text-[#484555]">
+              <p className=" text-[12px] text-on-surface-variant">
                 {staffList.length < 3
                   ? `Còn lại ${3 - staffList.length} slot thành viên. Nâng cấp để mở rộng phân quyền chuyên sâu đa cửa hàng.`
                   : 'Đã đạt giới hạn nhân viên của gói. Vui lòng nâng cấp gói Highclass để thêm thành viên không giới hạn.'}
@@ -213,20 +213,20 @@ export const SettingsStaffScreen: React.FC = () => {
 
           <div className="flex items-center gap-2 self-end md:self-auto">
             <div className="relative hidden lg:block">
-              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-[#787586]">
+              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-outline">
                 search
               </span>
               <input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 pr-3 py-1.5 h-10 text-[12px] font-['Inter'] rounded-lg bg-[#f1ebff] text-[#1b1735] placeholder:text-[#787586] focus:outline-none focus:ring-1 focus:ring-[#431dc1] w-56"
+                className="pl-9 pr-3 py-1.5 h-10 text-[12px]  rounded-lg bg-surface-container text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary w-56"
                 placeholder="Tìm tên, email nhân viên..."
                 type="text"
               />
             </div>
             <button
               onClick={() => setIsInviteModalOpen(true)}
-              className="h-10 px-4 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold flex items-center gap-1.5 hover:opacity-95 shadow-sm transition-all active:scale-98 cursor-pointer"
+              className="h-10 px-4 rounded-lg bg-primary-container text-white  text-[14px] font-semibold flex items-center gap-1.5 hover:opacity-95 shadow-sm transition-all active:scale-98 cursor-pointer"
               id="btnOpenInviteModal"
               type="button"
             >
@@ -237,11 +237,11 @@ export const SettingsStaffScreen: React.FC = () => {
         </div>
 
         {/* Staff Table */}
-        <div className="bg-white rounded-xl shadow-sm overflow-hidden flex flex-col border border-[#E4E1F0]">
+        <div className="bg-white rounded-xl shadow-sm overflow-hidden flex flex-col border border-outline-border">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#f7f1ff] h-10 text-[#6B6785] font-['Inter'] text-[12px] uppercase tracking-wider border-b border-[#E4E1F0]">
+                <tr className="bg-surface-container-low h-10 text-on-surface-muted  text-[12px] uppercase tracking-wider border-b border-outline-border">
                   <th className="px-4 font-semibold">Nhân viên</th>
                   <th className="px-4 font-semibold">Vai trò</th>
                   <th className="px-4 font-semibold">Phạm vi truy cập</th>
@@ -251,13 +251,13 @@ export const SettingsStaffScreen: React.FC = () => {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-[#E4E1F0] text-[14px] font-['Inter']">
+              <tbody className="divide-y divide-outline-border text-[14px] ">
                 {loading ? (
                   <tr><td colSpan={5} className="py-16 text-center">
-                    <span className="material-symbols-outlined text-[32px] text-[#5B3FD9] animate-spin">progress_activity</span>
+                    <span className="material-symbols-outlined text-[32px] text-primary-container animate-spin">progress_activity</span>
                   </td></tr>
                 ) : filteredStaff.length === 0 ? (
-                  <tr><td colSpan={5} className="py-16 text-center text-[#6B6785] text-[14px]">
+                  <tr><td colSpan={5} className="py-16 text-center text-on-surface-muted text-[14px]">
                     Chưa có nhân viên nào.
                   </td></tr>
                 ) : null}
@@ -270,8 +270,8 @@ export const SettingsStaffScreen: React.FC = () => {
                       onClick={() => handleOpenDrawer(staff)}
                       className={`transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-[#ebe5ff]/70 border-l-2 border-[#5B3FD9]'
-                          : 'hover:bg-[#f7f1ff]/60'
+                          ? 'bg-surface-container-high/70 border-l-2 border-primary-container'
+                          : 'hover:bg-surface-container-low/60'
                       }`}
                     >
                       {/* Name & Avatar */}
@@ -285,7 +285,7 @@ export const SettingsStaffScreen: React.FC = () => {
                                 src={staff.avatar}
                               />
                             ) : (
-                              <div className="w-9 h-9 rounded-full bg-[#e5deff] text-[#431dc1] font-semibold flex items-center justify-center shrink-0 text-[13px]">
+                              <div className="w-9 h-9 rounded-full bg-surface-container-highest text-primary font-semibold flex items-center justify-center shrink-0 text-[13px]">
                                 {staff.initials}
                               </div>
                             )}
@@ -299,24 +299,24 @@ export const SettingsStaffScreen: React.FC = () => {
                           <div className="flex flex-col min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span
-                                className={`font-['Inter'] text-[14px] font-semibold truncate ${
-                                  isSelected ? 'text-[#431dc1]' : 'text-[#1b1735]'
+                                className={` text-[14px] font-semibold truncate ${
+                                  isSelected ? 'text-primary' : 'text-on-surface'
                                 }`}
                               >
                                 {staff.name}
                               </span>
                               {staff.isOwner && (
-                                <span className="material-symbols-outlined text-[16px] text-[#431dc1]" title="Chủ tài khoản">
+                                <span className="material-symbols-outlined text-[16px] text-primary" title="Chủ tài khoản">
                                   verified
                                 </span>
                               )}
                               {isSelected && (
-                                <span className="px-1.5 py-0.2 bg-[#431dc1]/10 text-[#431dc1] text-[10px] font-semibold rounded">
+                                <span className="px-1.5 py-0.2 bg-primary/10 text-primary text-[10px] font-semibold rounded">
                                   Đang xem
                                 </span>
                               )}
                             </div>
-                            <span className="font-['Inter'] text-[12px] text-[#6B6785] truncate">
+                            <span className=" text-[12px] text-on-surface-muted truncate">
                               {staff.email}
                             </span>
                           </div>
@@ -326,19 +326,19 @@ export const SettingsStaffScreen: React.FC = () => {
                       {/* Role Badge */}
                       <td className="px-4 py-3">
                         {staff.role === 'owner' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#5B3FD9] text-white font-['Inter'] text-[12px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-container text-white  text-[12px] font-semibold">
                             <span className="material-symbols-outlined text-[13px]">shield_person</span>
                             <span>Chủ tài khoản</span>
                           </span>
                         )}
                         {staff.role === 'manager' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-['Inter'] text-[12px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800  text-[12px] font-semibold">
                             <span className="material-symbols-outlined text-[13px]">manage_accounts</span>
                             <span>Quản lý</span>
                           </span>
                         )}
                         {staff.role === 'staff' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#e3e1ec] text-[#64646d] font-['Inter'] text-[12px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container  text-[12px] font-semibold">
                             <span className="material-symbols-outlined text-[13px]">person</span>
                             <span>Nhân viên</span>
                           </span>
@@ -348,8 +348,8 @@ export const SettingsStaffScreen: React.FC = () => {
                       {/* Store Access Scope */}
                       <td className="px-4 py-3">
                         {staff.role === 'owner' ? (
-                          <div className="flex items-center gap-1 text-[#1b1735] font-['Inter'] text-[13px] font-medium">
-                            <span className="material-symbols-outlined text-[16px] text-[#431dc1]">all_inclusive</span>
+                          <div className="flex items-center gap-1 text-on-surface  text-[13px] font-medium">
+                            <span className="material-symbols-outlined text-[16px] text-primary">all_inclusive</span>
                             <span>Tất cả gian hàng (Toàn quyền)</span>
                           </div>
                         ) : (
@@ -357,7 +357,7 @@ export const SettingsStaffScreen: React.FC = () => {
                             {staff.storeTags.map((tag, idx) => (
                               <span
                                 key={idx}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium font-['Inter'] ${tag.color}`}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium  ${tag.color}`}
                               >
                                 <span className="material-symbols-outlined text-[13px]">{tag.icon}</span>
                                 <span>{tag.label}</span>
@@ -372,17 +372,17 @@ export const SettingsStaffScreen: React.FC = () => {
                         {staff.status === 'active' ? (
                           <div className="flex items-center gap-1.5">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
-                            <span className="font-['Inter'] text-[12px] text-emerald-800 font-medium">
+                            <span className=" text-[12px] text-emerald-800 font-medium">
                               Đang hoạt động
                             </span>
                           </div>
                         ) : (
                           <div className="flex flex-col gap-0.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-['Inter'] text-[11px] font-medium w-fit">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800  text-[11px] font-medium w-fit">
                               <span className="material-symbols-outlined text-[12px]">schedule</span>
                               <span>Chờ chấp nhận lời mời</span>
                             </span>
-                            <span className="text-[10px] text-[#787586] italic pl-1">
+                            <span className="text-[10px] text-outline italic pl-1">
                               Tự hết hạn sau 7 ngày
                             </span>
                           </div>
@@ -390,7 +390,7 @@ export const SettingsStaffScreen: React.FC = () => {
                       </td>
 
                       {/* Last Active */}
-                      <td className="px-4 py-3 text-right font-['Inter'] text-[13px] text-[#6B6785] tabular-nums">
+                      <td className="px-4 py-3 text-right  text-[13px] text-on-surface-muted tabular-nums">
                         {staff.lastActive}
                       </td>
 
@@ -400,7 +400,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleOpenDrawer(staff)}
-                            className="px-2.5 py-1 text-[#431dc1] font-['Inter'] text-[12px] font-semibold hover:underline rounded hover:bg-[#f1ebff] transition-colors cursor-pointer"
+                            className="px-2.5 py-1 text-primary  text-[12px] font-semibold hover:underline rounded hover:bg-surface-container transition-colors cursor-pointer"
                           >
                             Xem quyền
                           </button>
@@ -409,7 +409,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleOpenDrawer(staff)}
-                            className="px-2.5 py-1 rounded bg-[#5B3FD9] text-white font-['Inter'] text-[12px] font-semibold shadow-sm cursor-pointer hover:bg-[#431dc1]"
+                            className="px-2.5 py-1 rounded bg-primary-container text-white  text-[12px] font-semibold shadow-sm cursor-pointer hover:bg-primary"
                           >
                             Phân quyền
                           </button>
@@ -417,7 +417,7 @@ export const SettingsStaffScreen: React.FC = () => {
                         {staff.role === 'staff' && (
                           <button
                             onClick={() => handleResendInvite(staff.name)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#431dc1] text-[#431dc1] font-['Inter'] text-[12px] font-semibold hover:bg-[#e5deff]/40 transition-colors shadow-sm cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary text-primary  text-[12px] font-semibold hover:bg-surface-container-highest/40 transition-colors shadow-sm cursor-pointer"
                             title="Gửi lại thư mời qua email"
                             type="button"
                           >
@@ -434,7 +434,7 @@ export const SettingsStaffScreen: React.FC = () => {
           </div>
 
           {/* Pagination Footer */}
-          <div className="p-4 bg-white flex items-center justify-between text-[#6B6785] font-['Inter'] text-[12px] border-t border-[#E4E1F0]">
+          <div className="p-4 bg-white flex items-center justify-between text-on-surface-muted  text-[12px] border-t border-outline-border">
             <div className="flex items-center gap-1">
               <span>
                 Hiển thị <strong>{filteredStaff.length}</strong> trên tổng số <strong>{staffList.length}</strong> thành viên
@@ -442,15 +442,15 @@ export const SettingsStaffScreen: React.FC = () => {
             </div>
             <div className="flex items-center gap-2">
               <button
-                className="px-2.5 py-1 rounded bg-[#f1ebff] text-[#787586] opacity-60 cursor-not-allowed"
+                className="px-2.5 py-1 rounded bg-surface-container text-outline opacity-60 cursor-not-allowed"
                 disabled
                 type="button"
               >
                 Trước
               </button>
-              <span className="px-2 font-semibold text-[#431dc1]">1</span>
+              <span className="px-2 font-semibold text-primary">1</span>
               <button
-                className="px-2.5 py-1 rounded bg-[#f1ebff] text-[#787586] opacity-60 cursor-not-allowed"
+                className="px-2.5 py-1 rounded bg-surface-container text-outline opacity-60 cursor-not-allowed"
                 disabled
                 type="button"
               >
@@ -464,30 +464,30 @@ export const SettingsStaffScreen: React.FC = () => {
       {/* Slide-over Drawer: Phân quyền */}
       {isDrawerOpen && selectedStaff && (
         <aside
-          className="fixed top-16 right-0 bottom-0 w-[380px] bg-white shadow-2xl z-40 flex flex-col justify-between border-l border-[#E4E1F0] animate-in slide-in-from-right duration-200"
+          className="fixed top-16 right-0 bottom-0 w-[380px] bg-white shadow-2xl z-40 flex flex-col justify-between border-l border-outline-border animate-in slide-in-from-right duration-200"
           id="drawerPermission"
         >
           <div className="flex flex-col h-full overflow-y-auto">
             {/* Drawer Header */}
-            <div className="p-6 bg-[#f7f1ff] flex items-start justify-between border-b border-[#E4E1F0]">
+            <div className="p-6 bg-surface-container-low flex items-start justify-between border-b border-outline-border">
               <div className="flex items-center gap-3">
                 {selectedStaff.avatar ? (
                   <img
-                    className="w-12 h-12 rounded-full object-cover ring-2 ring-[#5B3FD9]"
+                    className="w-12 h-12 rounded-full object-cover ring-2 ring-primary-container"
                     alt={selectedStaff.name}
                     src={selectedStaff.avatar}
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-full bg-[#5B3FD9] text-white font-bold text-[16px] flex items-center justify-center ring-2 ring-[#5B3FD9]">
+                  <div className="w-12 h-12 rounded-full bg-primary-container text-white font-bold text-[16px] flex items-center justify-center ring-2 ring-primary-container">
                     {selectedStaff.initials}
                   </div>
                 )}
                 <div className="flex flex-col min-w-0">
-                  <span className="font-['Be_Vietnam_Pro'] text-[16px] font-semibold text-[#1b1735] truncate">
+                  <span className="font-heading text-[16px] font-semibold text-on-surface truncate">
                     Phân quyền: {selectedStaff.name}
                   </span>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="font-['Inter'] text-[12px] text-[#484555]">
+                    <span className=" text-[12px] text-on-surface-variant">
                       Vai trò: <strong>{selectedStaff.roleLabel}</strong> • {selectedStaff.storeAccessText}
                     </span>
                   </div>
@@ -495,7 +495,7 @@ export const SettingsStaffScreen: React.FC = () => {
               </div>
               <button
                 aria-label="Đóng panel"
-                className="p-1 rounded-lg text-[#6B6785] hover:text-[#1b1735] hover:bg-[#ebe5ff] transition-colors cursor-pointer"
+                className="p-1 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
                 onClick={() => setIsDrawerOpen(false)}
                 type="button"
               >
@@ -504,9 +504,9 @@ export const SettingsStaffScreen: React.FC = () => {
             </div>
 
             {/* Scope Strip */}
-            <div className="px-6 py-2 bg-[#ebe5ff]/40 flex items-center justify-between border-b border-[#E4E1F0]/60">
-              <span className="font-['Inter'] text-[12px] text-[#484555]">Phạm vi áp dụng:</span>
-              <span className="font-['Inter'] text-[12px] text-[#1b1735] font-semibold bg-white px-2 py-0.5 rounded shadow-xs">
+            <div className="px-6 py-2 bg-surface-container-high/40 flex items-center justify-between border-b border-outline-border/60">
+              <span className=" text-[12px] text-on-surface-variant">Phạm vi áp dụng:</span>
+              <span className=" text-[12px] text-on-surface font-semibold bg-white px-2 py-0.5 rounded shadow-xs">
                 {selectedStaff.storeAccessText}
               </span>
             </div>
@@ -514,14 +514,14 @@ export const SettingsStaffScreen: React.FC = () => {
             {/* Permission Matrix */}
             <div className="p-6 flex flex-col gap-4">
               <div className="flex items-center justify-between">
-                <span className="font-['Be_Vietnam_Pro'] text-[16px] text-[#1b1735] font-semibold">
+                <span className="font-heading text-[16px] text-on-surface font-semibold">
                   Ma trận quyền hạn
                 </span>
-                <span className="font-['Inter'] text-[12px] text-[#6B6785]">Theo module chức năng</span>
+                <span className=" text-[12px] text-on-surface-muted">Theo module chức năng</span>
               </div>
 
-              <div className="bg-[#f1ebff] rounded-xl p-2 flex flex-col gap-2">
-                <div className="grid grid-cols-12 items-center px-2 py-1 font-['Inter'] text-[12px] text-[#6B6785] uppercase tracking-wider font-semibold">
+              <div className="bg-surface-container rounded-xl p-2 flex flex-col gap-2">
+                <div className="grid grid-cols-12 items-center px-2 py-1  text-[12px] text-on-surface-muted uppercase tracking-wider font-semibold">
                   <span className="col-span-6">Chức năng</span>
                   <span className="col-span-3 text-center">Xem</span>
                   <span className="col-span-3 text-center">Chỉnh sửa</span>
@@ -530,8 +530,8 @@ export const SettingsStaffScreen: React.FC = () => {
                 {/* Module 1: Sản phẩm */}
                 <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
                   <div className="col-span-6 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[18px] text-[#431dc1]">inventory_2</span>
-                    <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">Sản phẩm</span>
+                    <span className="material-symbols-outlined text-[18px] text-primary">inventory_2</span>
+                    <span className=" text-[14px] font-semibold text-on-surface">Sản phẩm</span>
                   </div>
                   <div className="col-span-3 flex justify-center">
                     <input
@@ -546,7 +546,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           },
                         })
                       }
-                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
                     />
                   </div>
                   <div className="col-span-3 flex justify-center">
@@ -562,7 +562,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           },
                         })
                       }
-                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
                     />
                   </div>
                 </div>
@@ -570,8 +570,8 @@ export const SettingsStaffScreen: React.FC = () => {
                 {/* Module 2: Gian hàng */}
                 <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
                   <div className="col-span-6 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[18px] text-[#431dc1]">storefront</span>
-                    <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">Gian hàng</span>
+                    <span className="material-symbols-outlined text-[18px] text-primary">storefront</span>
+                    <span className=" text-[14px] font-semibold text-on-surface">Gian hàng</span>
                   </div>
                   <div className="col-span-3 flex justify-center">
                     <input
@@ -586,7 +586,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           },
                         })
                       }
-                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
                     />
                   </div>
                   <div className="col-span-3 flex justify-center">
@@ -602,7 +602,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           },
                         })
                       }
-                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
                     />
                   </div>
                 </div>
@@ -610,8 +610,8 @@ export const SettingsStaffScreen: React.FC = () => {
                 {/* Module 3: Task vụ AI */}
                 <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
                   <div className="col-span-6 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[18px] text-[#431dc1]">smart_toy</span>
-                    <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">Tác vụ AI</span>
+                    <span className="material-symbols-outlined text-[18px] text-primary">smart_toy</span>
+                    <span className=" text-[14px] font-semibold text-on-surface">Tác vụ AI</span>
                   </div>
                   <div className="col-span-3 flex justify-center">
                     <input
@@ -626,7 +626,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           },
                         })
                       }
-                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
                     />
                   </div>
                   <div className="col-span-3 flex justify-center">
@@ -642,7 +642,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           },
                         })
                       }
-                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
                     />
                   </div>
                 </div>
@@ -650,8 +650,8 @@ export const SettingsStaffScreen: React.FC = () => {
                 {/* Module 4: Cài đặt */}
                 <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
                   <div className="col-span-6 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[18px] text-[#431dc1]">settings</span>
-                    <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">Cài đặt</span>
+                    <span className="material-symbols-outlined text-[18px] text-primary">settings</span>
+                    <span className=" text-[14px] font-semibold text-on-surface">Cài đặt</span>
                   </div>
                   <div className="col-span-3 flex justify-center">
                     <input
@@ -666,7 +666,7 @@ export const SettingsStaffScreen: React.FC = () => {
                           },
                         })
                       }
-                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
                     />
                   </div>
                   <div className="col-span-3 flex justify-center">
@@ -682,16 +682,16 @@ export const SettingsStaffScreen: React.FC = () => {
                           },
                         })
                       }
-                      className="w-4 h-4 rounded text-[#5B3FD9] focus:ring-[#5B3FD9] cursor-pointer accent-[#5B3FD9]"
+                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Informational Callout */}
-              <div className="p-3 rounded-lg bg-[#ebe5ff]/60 flex items-start gap-2 text-[#484555]">
-                <span className="material-symbols-outlined text-[18px] text-[#431dc1] shrink-0 mt-0.5">info</span>
-                <span className="font-['Inter'] text-[12px] leading-relaxed">
+              <div className="p-3 rounded-lg bg-surface-container-high/60 flex items-start gap-2 text-on-surface-variant">
+                <span className="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5">info</span>
+                <span className=" text-[12px] leading-relaxed">
                   Mọi thay đổi quyền sẽ có hiệu lực ngay trong phiên đăng nhập kế tiếp của nhân viên này.
                 </span>
               </div>
@@ -699,16 +699,16 @@ export const SettingsStaffScreen: React.FC = () => {
           </div>
 
           {/* Drawer Action Footer */}
-          <div className="p-6 bg-white flex items-center justify-end gap-3 shadow-md border-t border-[#E4E1F0]">
+          <div className="p-6 bg-white flex items-center justify-end gap-3 shadow-md border-t border-outline-border">
             <button
-              className="h-10 px-4 rounded-lg bg-[#f1ebff] hover:bg-[#ebe5ff] text-[#1b1735] font-['Inter'] text-[14px] font-medium transition-colors cursor-pointer"
+              className="h-10 px-4 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface  text-[14px] font-medium transition-colors cursor-pointer"
               onClick={() => setIsDrawerOpen(false)}
               type="button"
             >
               Đóng
             </button>
             <button
-              className="h-10 px-4 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold hover:bg-[#431dc1] shadow-sm transition-all active:scale-98 flex items-center gap-1 cursor-pointer"
+              className="h-10 px-4 rounded-lg bg-primary-container text-white  text-[14px] font-semibold hover:bg-primary shadow-sm transition-all active:scale-98 flex items-center gap-1 cursor-pointer"
               onClick={handleSavePermissions}
               type="button"
             >
@@ -723,29 +723,29 @@ export const SettingsStaffScreen: React.FC = () => {
       {isInviteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" id="modalInviteMember">
           <div
-            className="absolute inset-0 bg-[#312c4b]/50 backdrop-blur-xs transition-opacity"
+            className="absolute inset-0 bg-inverse-surface/50 backdrop-blur-xs transition-opacity"
             onClick={() => setIsInviteModalOpen(false)}
           ></div>
 
           <div className="relative w-full max-w-[560px] max-h-[90vh] bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col z-10 animate-in fade-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="px-6 py-4 flex items-center justify-between bg-[#f7f1ff] border-b border-[#E4E1F0] shrink-0">
+            <div className="px-6 py-4 flex items-center justify-between bg-surface-container-low border-b border-outline-border shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-[#431dc1]/10 text-[#431dc1] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                   <span className="material-symbols-outlined text-[22px]">person_add</span>
                 </div>
                 <div className="flex flex-col">
-                  <h2 className="font-['Be_Vietnam_Pro'] text-[18px] text-[#1b1735] font-semibold">
+                  <h2 className="font-heading text-[18px] text-on-surface font-semibold">
                     Mời nhân viên mới vào shop
                   </h2>
-                  <span className="font-['Inter'] text-[12px] text-[#484555]">
+                  <span className=" text-[12px] text-on-surface-variant">
                     Phân bổ vai trò & cấp quyền gian hàng tương ứng
                   </span>
                 </div>
               </div>
               <button
                 aria-label="Đóng"
-                className="p-1.5 rounded-lg text-[#6B6785] hover:text-[#1b1735] hover:bg-[#ebe5ff] transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
                 onClick={() => setIsInviteModalOpen(false)}
                 type="button"
               >
@@ -757,20 +757,20 @@ export const SettingsStaffScreen: React.FC = () => {
             <form onSubmit={handleSubmitInvite} className="p-6 flex flex-col gap-5 overflow-y-auto flex-1">
               {/* Input Email */}
               <div className="flex flex-col gap-1.5">
-                <label className="font-['Inter'] text-[14px] font-semibold text-[#1b1735] flex items-center justify-between" htmlFor="inviteEmail">
+                <label className=" text-[14px] font-semibold text-on-surface flex items-center justify-between" htmlFor="inviteEmail">
                   <span>
                     Địa chỉ Email nhân viên <span className="text-red-500">*</span>
                   </span>
-                  <span className="font-['Inter'] text-[11px] text-[#6B6785]">
+                  <span className=" text-[11px] text-on-surface-muted">
                     Hệ thống gửi thư mời qua email
                   </span>
                 </label>
                 <div className="relative">
-                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-[#787586]">
+                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-outline">
                     mail
                   </span>
                   <input
-                    className="w-full pl-9 pr-3 py-2 text-[14px] font-['Inter'] rounded-lg bg-white border border-[#E4E1F0] text-[#1b1735] placeholder:text-[#787586] focus:outline-none focus:ring-2 focus:ring-[#431dc1] shadow-xs"
+                    className="w-full pl-9 pr-3 py-2 text-[14px]  rounded-lg bg-white border border-outline-border text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary shadow-xs"
                     id="inviteEmail"
                     type="email"
                     value={inviteEmail}
@@ -782,35 +782,35 @@ export const SettingsStaffScreen: React.FC = () => {
 
               {/* Role Radio Group */}
               <div className="flex flex-col gap-1.5">
-                <label className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">
+                <label className=" text-[14px] font-semibold text-on-surface">
                   Chọn vai trò truy cập <span className="text-red-500">*</span>
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <label
                     className={`flex items-start gap-2.5 p-3 rounded-lg cursor-pointer transition-all ${
                       inviteRole === 'manager'
-                        ? 'bg-[#ebe5ff] ring-2 ring-[#431dc1]'
-                        : 'bg-white border border-[#E4E1F0] hover:bg-[#f7f1ff]'
+                        ? 'bg-surface-container-high ring-2 ring-primary'
+                        : 'bg-white border border-outline-border hover:bg-surface-container-low'
                     }`}
                   >
                     <input
                       checked={inviteRole === 'manager'}
                       onChange={() => setInviteRole('manager')}
-                      className="mt-1 h-4 w-4 text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      className="mt-1 h-4 w-4 text-primary focus:ring-primary accent-primary"
                       name="inviteRole"
                       type="radio"
                       value="manager"
                     />
                     <div className="flex flex-col">
                       <div className="flex items-center gap-1">
-                        <span className="font-['Inter'] text-[14px] font-semibold text-[#431dc1]">
+                        <span className=" text-[14px] font-semibold text-primary">
                           Quản lý
                         </span>
-                        <span className="px-1.5 py-0.2 bg-[#5B3FD9] text-white text-[10px] font-semibold rounded">
+                        <span className="px-1.5 py-0.2 bg-primary-container text-white text-[10px] font-semibold rounded">
                           Khuyên dùng
                         </span>
                       </div>
-                      <span className="font-['Inter'] text-[12px] text-[#484555] mt-0.5">
+                      <span className=" text-[12px] text-on-surface-variant mt-0.5">
                         Xem & cấu hình các tính năng vận hành AI
                       </span>
                     </div>
@@ -819,23 +819,23 @@ export const SettingsStaffScreen: React.FC = () => {
                   <label
                     className={`flex items-start gap-2.5 p-3 rounded-lg cursor-pointer transition-all ${
                       inviteRole === 'staff'
-                        ? 'bg-[#ebe5ff] ring-2 ring-[#431dc1]'
-                        : 'bg-white border border-[#E4E1F0] hover:bg-[#f7f1ff]'
+                        ? 'bg-surface-container-high ring-2 ring-primary'
+                        : 'bg-white border border-outline-border hover:bg-surface-container-low'
                     }`}
                   >
                     <input
                       checked={inviteRole === 'staff'}
                       onChange={() => setInviteRole('staff')}
-                      className="mt-1 h-4 w-4 text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      className="mt-1 h-4 w-4 text-primary focus:ring-primary accent-primary"
                       name="inviteRole"
                       type="radio"
                       value="staff"
                     />
                     <div className="flex flex-col">
-                      <span className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">
+                      <span className=" text-[14px] font-semibold text-on-surface">
                         Nhân viên
                       </span>
-                      <span className="font-['Inter'] text-[12px] text-[#484555] mt-0.5">
+                      <span className=" text-[12px] text-on-surface-variant mt-0.5">
                         Chỉ xem và thực thi các tác vụ được chỉ định
                       </span>
                     </div>
@@ -846,59 +846,59 @@ export const SettingsStaffScreen: React.FC = () => {
               {/* Stores Allowed to Access */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="font-['Inter'] text-[14px] font-semibold text-[#1b1735]">
+                  <label className=" text-[14px] font-semibold text-on-surface">
                     Gian hàng được phép truy cập
                   </label>
                   <button
                     type="button"
                     onClick={() => setInviteStores({ shopee: true, tiktok: true, website: true })}
-                    className="font-['Inter'] text-[11px] text-[#431dc1] font-medium cursor-pointer hover:underline"
+                    className=" text-[11px] text-primary font-medium cursor-pointer hover:underline"
                   >
                     Chọn tất cả
                   </button>
                 </div>
 
-                <div className="flex flex-col gap-2 bg-[#f7f1ff] p-3 rounded-lg border border-[#E4E1F0]">
-                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-[#ebe5ff]/40 cursor-pointer shadow-xs transition-colors">
+                <div className="flex flex-col gap-2 bg-surface-container-low p-3 rounded-lg border border-outline-border">
+                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-surface-container-high/40 cursor-pointer shadow-xs transition-colors">
                     <input
                       checked={inviteStores.shopee}
                       onChange={(e) => setInviteStores({ ...inviteStores, shopee: e.target.checked })}
-                      className="h-4 w-4 rounded text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      className="h-4 w-4 rounded text-primary focus:ring-primary accent-primary"
                       type="checkbox"
                     />
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="material-symbols-outlined text-[18px] text-orange-600">storefront</span>
-                      <span className="font-['Inter'] text-[13px] font-medium text-[#1b1735]">
+                      <span className=" text-[13px] font-medium text-on-surface">
                         Shopee • 22.11 Official
                       </span>
                     </div>
                   </label>
 
-                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-[#ebe5ff]/40 cursor-pointer shadow-xs transition-colors">
+                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-surface-container-high/40 cursor-pointer shadow-xs transition-colors">
                     <input
                       checked={inviteStores.tiktok}
                       onChange={(e) => setInviteStores({ ...inviteStores, tiktok: e.target.checked })}
-                      className="h-4 w-4 rounded text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      className="h-4 w-4 rounded text-primary focus:ring-primary accent-primary"
                       type="checkbox"
                     />
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="material-symbols-outlined text-[18px] text-slate-900">shopping_bag</span>
-                      <span className="font-['Inter'] text-[13px] font-medium text-[#1b1735]">
+                      <span className=" text-[13px] font-medium text-on-surface">
                         TikTok Shop • 22.11 Fashion
                       </span>
                     </div>
                   </label>
 
-                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-[#ebe5ff]/40 cursor-pointer shadow-xs transition-colors">
+                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-surface-container-high/40 cursor-pointer shadow-xs transition-colors">
                     <input
                       checked={inviteStores.website}
                       onChange={(e) => setInviteStores({ ...inviteStores, website: e.target.checked })}
-                      className="h-4 w-4 rounded text-[#431dc1] focus:ring-[#431dc1] accent-[#431dc1]"
+                      className="h-4 w-4 rounded text-primary focus:ring-primary accent-primary"
                       type="checkbox"
                     />
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="material-symbols-outlined text-[18px] text-amber-600">language</span>
-                      <span className="font-['Inter'] text-[13px] font-medium text-[#1b1735]">
+                      <span className=" text-[13px] font-medium text-on-surface">
                         Website • vuongquocbep.vn
                       </span>
                     </div>
@@ -907,17 +907,17 @@ export const SettingsStaffScreen: React.FC = () => {
               </div>
 
               {/* Modal Footer */}
-              <div className="pt-2 flex items-center justify-end gap-3 border-t border-[#E4E1F0]">
+              <div className="pt-2 flex items-center justify-end gap-3 border-t border-outline-border">
                 <button
                   type="button"
                   onClick={() => setIsInviteModalOpen(false)}
-                  className="h-10 px-4 rounded-lg bg-white border border-[#E4E1F0] hover:bg-[#f7f1ff] text-[#1b1735] font-['Inter'] text-[14px] font-medium transition-colors cursor-pointer"
+                  className="h-10 px-4 rounded-lg bg-white border border-outline-border hover:bg-surface-container-low text-on-surface  text-[14px] font-medium transition-colors cursor-pointer"
                 >
                   Huỷ
                 </button>
                 <button
                   type="submit"
-                  className="h-10 px-6 rounded-lg bg-[#5B3FD9] text-white font-['Inter'] text-[14px] font-semibold hover:bg-[#431dc1] shadow-sm transition-all active:scale-98 flex items-center gap-1.5 cursor-pointer"
+                  className="h-10 px-6 rounded-lg bg-primary-container text-white  text-[14px] font-semibold hover:bg-primary shadow-sm transition-all active:scale-98 flex items-center gap-1.5 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[18px]">send</span>
                   <span>Gửi lời mời</span>
