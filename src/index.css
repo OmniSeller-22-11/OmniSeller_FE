@@ -50,6 +50,12 @@
   --color-warning: #8A5A00;
   --color-warning-container: #FFF3E0;
 
+  /* ─── Channel (entity-bound, fixed order) ─── */
+  --color-channel-shopee: #EE4D2D;
+  --color-channel-tiktok: #161823;
+  --color-channel-web: #2563EB;
+
+
   /* ─── Font Family ─── */
   --font-heading: 'Be Vietnam Pro', sans-serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

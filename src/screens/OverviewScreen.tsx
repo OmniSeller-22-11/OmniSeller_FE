@@ -6,6 +6,7 @@ import { reportApi, type ReportSummaryDto } from '../api/reportApi';
 import { billingApi, type SubscriptionResponse } from '../api/billingApi';
 import { productApi } from '../api/productApi';
 import { shopApi, type ShopResponseDto } from '../api/shopApi';
+import { Chart, type ChartDataItem } from '../components/ui';
 
 const severityConfig: Record<string, { icon: string; color: string; bg: string; border: string }> = {
   critical: { icon: 'error', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
@@ -79,6 +80,35 @@ export const OverviewScreen: React.FC = () => {
   const resetDate = subscription?.aiQuotaResetDate
     ? new Date(subscription.aiQuotaResetDate).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })
     : '';
+
+
+  const channelColorMap: Record<string, string> = {
+    shopee: 'var(--color-channel-shopee)',
+    tiktok_shop: 'var(--color-channel-tiktok)',
+    website: 'var(--color-channel-web)',
+  };
+
+  const channelLabelMap: Record<string, string> = {
+    shopee: 'Shopee',
+    tiktok_shop: 'TikTok Shop',
+    website: 'Website',
+  };
+
+  const channelDonutData: ChartDataItem[] = React.useMemo(() => {
+    if (shops.length === 0) return [];
+    const grouped = new Map<string, number>();
+    shops.forEach(s => {
+      const prev = grouped.get(s.channel) ?? 0;
+      grouped.set(s.channel, prev + (s.productCount ?? 0));
+    });
+    return Array.from(grouped.entries())
+      .filter(([, v]) => v > 0)
+      .map(([ch, count]) => ({
+        label: channelLabelMap[ch] ?? ch,
+        value: count,
+        color: channelColorMap[ch] ?? 'var(--color-outline)',
+      }));
+  }, [shops]);
 
   return (
     <div className="w-full min-h-screen bg-surface pb-16">
@@ -265,7 +295,8 @@ export const OverviewScreen: React.FC = () => {
               </div>
 
               <div className="py-5 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="flex flex-col lg:flex-row gap-4">
+                <div className="flex-1 grid grid-cols-2 gap-4 content-start">
                   <div className="p-4 rounded-xl bg-surface-container-low border border-surface-container-highest">
                     <p className=" text-[12px] text-on-surface-muted mb-1">Tổng doanh thu (GMV)</p>
                     <p className="font-heading text-[20px] font-bold text-on-surface">
@@ -278,8 +309,6 @@ export const OverviewScreen: React.FC = () => {
                       {loading ? '—' : formatVnd(reportSummary?.totalNetProfit ?? 0)}
                     </p>
                   </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
                   <div className="p-4 rounded-xl bg-white border border-outline-border">
                     <p className=" text-[12px] text-on-surface-muted mb-1">Tổng đơn hàng</p>
                     <p className="font-heading text-[20px] font-bold text-on-surface">
@@ -293,6 +322,24 @@ export const OverviewScreen: React.FC = () => {
                     </p>
                   </div>
                 </div>
+
+                {/* Channel distribution donut */}
+                {!loading && channelDonutData.length > 0 && (
+                  <div className="flex flex-col items-center justify-center lg:w-[200px] shrink-0">
+                    <p className=" text-[12px] text-on-surface-muted mb-2">Sản phẩm theo kênh</p>
+                    <Chart
+                      type="donut"
+                      data={channelDonutData}
+                      width={160}
+                      height={160}
+                      innerRadiusFraction={0.58}
+                      centerValue={String(channelDonutData.reduce((s, d) => s + d.value, 0))}
+                      centerLabel="sản phẩm"
+                      ariaLabel="Phân bổ sản phẩm theo kênh bán"
+                    />
+                  </div>
+                )}
+              </div>
               </div>
             </div>
 
