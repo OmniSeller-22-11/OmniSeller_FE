@@ -20,6 +20,13 @@ export interface ReportSummaryDto {
   avgRoas: number;
 }
 
+export interface DailyBreakdownDto {
+  date: string;        // yyyy-MM-dd
+  gmv: number;
+  orders: number;
+  netProfit: number;
+}
+
 export const reportApi = {
   getOrders: (workspaceId: string, page = 0, size = 20) =>
     api.get<ApiResponse<PageResponse<OrderHeaderDto>>>(
@@ -29,4 +36,10 @@ export const reportApi = {
 
   getReportSummary: (workspaceId: string) =>
     api.get<ApiResponse<ReportSummaryDto>>(`/workspaces/${workspaceId}/orders/report-summary`),
+
+  getDailyBreakdown: (workspaceId: string, days = 30) =>
+    api.get<ApiResponse<DailyBreakdownDto[]>>(
+      `/workspaces/${workspaceId}/orders/daily-breakdown`,
+      { params: { days } }
+    ),
 };
