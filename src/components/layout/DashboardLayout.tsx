@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Sidebar } from '../Sidebar';
@@ -39,9 +39,15 @@ export const DashboardLayout: React.FC = () => {
   const navigate = useNavigate();
   const [isQuickSyncing, setIsQuickSyncing] = useState(false);
   const [syncToast, setSyncToast] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const shouldReduceMotion = useReducedMotion();
   const currentRoute = pathToRoute[location.pathname] || 'overview';
+
+  // Close the mobile drawer whenever the route changes.
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
 
   const handleNavigate = (route: string) => {
     const path = routeToPath[route];
@@ -67,13 +73,28 @@ export const DashboardLayout: React.FC = () => {
         </div>
       )}
 
-      <Sidebar currentRoute={currentRoute} onNavigate={handleNavigate} />
-      <div className="pl-[240px]">
+      {/* Scrim behind the mobile drawer; absent from lg: up */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/40 z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <Sidebar
+        currentRoute={currentRoute}
+        onNavigate={handleNavigate}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+      <div className="lg:pl-[240px]">
         <Header
           onQuickSync={handleQuickSync}
           isSyncing={isQuickSyncing}
           onNavigate={handleNavigate}
           showSearchBar={currentRoute === 'stores' || currentRoute === 'products'}
+          onMenuClick={() => setSidebarOpen(true)}
         />
         <main className="w-full pt-16 min-h-screen bg-surface">
           <AnimatePresence mode="wait">

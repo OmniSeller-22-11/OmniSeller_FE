@@ -6,13 +6,23 @@ interface SidebarProps {
   currentRoute: string;
   onNavigate: (route: string) => void;
   unreadAiTasks?: number;
+  /** Mobile drawer state. Ignored from `lg:` up, where the sidebar is always visible. */
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentRoute,
-  onNavigate,
+  onNavigate: onNavigateProp,
   unreadAiTasks,
+  isOpen = false,
+  onClose,
 }) => {
+  // Navigating on mobile should also dismiss the drawer.
+  const onNavigate = (route: string) => {
+    onNavigateProp(route);
+    onClose?.();
+  };
   const { user, workspace } = useAuth();
   const [reminderCount, setReminderCount] = useState(0);
 
@@ -37,7 +47,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
     currentRoute === 'settings-activity';
 
   return (
-    <aside className="fixed left-0 top-0 h-full w-[240px] bg-white border-r border-outline-border z-50 flex flex-col justify-between select-none">
+    <aside
+      className={`fixed left-0 top-0 h-full w-[240px] bg-white border-r border-outline-border z-50 flex flex-col justify-between select-none transition-transform duration-200 lg:translate-x-0 ${
+        isOpen ? 'translate-x-0' : '-translate-x-full'
+      }`}
+    >
       <div className="flex flex-col">
         {/* Brand Header */}
         <div

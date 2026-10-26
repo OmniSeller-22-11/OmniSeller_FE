@@ -184,7 +184,7 @@ export const SettingsActivityScreen: React.FC = () => {
       </div>
 
       {/* Main Layout Container */}
-      <div className="p-6 flex gap-6 items-start relative max-w-[1440px] w-full mx-auto">
+      <div className="p-4 lg:p-6 flex flex-col lg:flex-row gap-4 lg:gap-6 items-stretch lg:items-start relative max-w-[1440px] w-full mx-auto">
         {/* Left Activity Column */}
         <div className="flex-1 min-w-0 space-y-4">
           {/* Title Header */}
@@ -210,8 +210,8 @@ export const SettingsActivityScreen: React.FC = () => {
 
           {/* 2-Row Filter Bar */}
           <div className="bg-white p-4 rounded-xl shadow-xs border border-outline-border space-y-3">
-            <div className="grid grid-cols-12 gap-4">
-              <div className="col-span-4">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div className="md:col-span-4">
                 <label className="block  text-[12px] text-on-surface-variant mb-1 font-medium">
                   Nhân viên
                 </label>
@@ -235,7 +235,7 @@ export const SettingsActivityScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="col-span-4">
+              <div className="md:col-span-4">
                 <label className="block  text-[12px] text-on-surface-variant mb-1 font-medium">
                   Loại thao tác
                 </label>
@@ -260,7 +260,7 @@ export const SettingsActivityScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="col-span-4">
+              <div className="md:col-span-4">
                 <label className="block  text-[12px] text-on-surface-variant mb-1 font-medium">
                   Khoảng ngày
                 </label>
@@ -279,8 +279,8 @@ export const SettingsActivityScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-12 gap-4">
-              <div className="col-span-12">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div className="md:col-span-12">
                 <label className="block  text-[12px] text-on-surface-variant mb-1 font-medium">
                   Từ khóa tìm kiếm
                 </label>

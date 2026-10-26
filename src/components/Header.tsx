@@ -5,6 +5,8 @@ interface HeaderProps {
   isSyncing?: boolean;
   onNavigate: (route: string) => void;
   showSearchBar?: boolean;
+  /** Opens the mobile sidebar drawer. Hidden from `lg:` up. */
+  onMenuClick?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -12,11 +14,20 @@ export const Header: React.FC<HeaderProps> = ({
   isSyncing = false,
   onNavigate,
   showSearchBar = false,
+  onMenuClick,
 }) => {
   return (
-    <header className="fixed top-0 left-[240px] right-0 h-16 bg-white/95 backdrop-blur-md border-b border-outline-border z-40 px-6 flex items-center justify-between">
-      {/* Left zone: Status or Search */}
-      <div className="flex items-center gap-4 flex-1 max-w-xl">
+    <header className="fixed top-0 left-0 lg:left-[240px] right-0 h-16 bg-white/95 backdrop-blur-md border-b border-outline-border z-40 px-4 lg:px-6 flex items-center justify-between gap-2">
+      {/* Left zone: Menu (mobile) + Status or Search */}
+      <div className="flex items-center gap-2 lg:gap-4 flex-1 max-w-xl min-w-0">
+        <button
+          type="button"
+          aria-label="Mở menu điều hướng"
+          onClick={onMenuClick}
+          className="lg:hidden shrink-0 w-9 h-9 -ml-1 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
+        >
+          <span className="material-symbols-outlined text-[22px]">menu</span>
+        </button>
         {showSearchBar ? (
           <div className="relative w-full max-w-md">
             <span className="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
@@ -29,7 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
             />
           </div>
         ) : (
-          <div className="flex items-center gap-2 text-on-surface-variant  text-[12px]">
+          <div className="hidden md:flex items-center gap-2 text-on-surface-variant  text-[12px]">
             <span className="material-symbols-outlined text-[16px]">sync</span>
             <span>
               Trạng thái: <strong className="text-on-surface">Đã đồng bộ Shopee & TikTok Shop</strong>
@@ -50,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
           <span className={`material-symbols-outlined text-[16px] ${isSyncing ? 'animate-spin text-primary-container' : ''}`}>
             refresh
           </span>
-          <span>{isSyncing ? 'Đang đồng bộ...' : 'Đồng bộ nhanh'}</span>
+          <span className="hidden sm:inline">{isSyncing ? 'Đang đồng bộ...' : 'Đồng bộ nhanh'}</span>
         </button>
 
         <div className="h-4 w-px bg-outline-border"></div>
