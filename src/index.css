@@ -55,6 +55,14 @@
   --color-channel-tiktok: #161823;
   --color-channel-web: #2563EB;
 
+  /* ─── Chart Categorical Palette (non-channel series) ─── */
+  --color-chart-1: #7C3AED;
+  --color-chart-2: #0369A1;
+  --color-chart-3: #92400E;
+  --color-chart-4: #059669;
+  --color-chart-5: #1E3A5F;
+  --color-chart-6: #BE185D;
+
 
   /* ─── Font Family ─── */
   --font-heading: 'Be Vietnam Pro', sans-serif;
