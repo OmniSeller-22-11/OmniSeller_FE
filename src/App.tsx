@@ -21,11 +21,13 @@ import { AdsScreen } from './screens/AdsScreen';
 import { ReportScreen } from './screens/ReportScreen';
 import { PromotionScreen } from './screens/PromotionScreen';
 import { ContentCheckScreen } from './screens/ContentCheckScreen';
+import { ToastProvider } from './components/ui/Toast';
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <ToastProvider>
         <div className="min-h-screen bg-surface text-on-surface selection:bg-primary-container selection:text-white">
           <Routes>
             <Route path="/login" element={<LoginScreen />} />
@@ -55,6 +57,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </div>
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );

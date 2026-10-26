@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { AuthContext } from '../contexts/AuthContext';
 import { adsApi, type AdCampaignDto } from '../api/adsApi';
+import { EmptyState } from '../components/ui/EmptyState';
+import { useToast } from '../components/ui/Toast';
 
 export const AdsScreen: React.FC = () => {
   const { workspace } = useContext(AuthContext);
+  const { toast } = useToast();
   const [campaigns, setCampaigns] = useState<AdCampaignDto[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -12,7 +15,7 @@ export const AdsScreen: React.FC = () => {
     adsApi.getByWorkspace(workspace.id).then(res => {
       setCampaigns(res.data.data);
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch(() => { setLoading(false); toast('error', 'Không thể tải dữ liệu quảng cáo'); });
   }, [workspace]);
 
   const fmt = (v: number) => v.toLocaleString('vi-VN') + '₫';
@@ -30,7 +33,7 @@ export const AdsScreen: React.FC = () => {
             <h1 className="font-heading text-[28px] font-bold text-on-surface tracking-tight">
               Quảng cáo & ROAS
             </h1>
-            <p className=" text-[14px] text-on-surface-variant mt-0.5">
+            <p className=" text-[13px] text-on-surface-variant mt-0.5">
               Theo dõi hiệu quả chiến dịch quảng cáo theo kênh bán hàng
             </p>
           </div>
@@ -42,6 +45,20 @@ export const AdsScreen: React.FC = () => {
           </div>
         ) : (
           <>
+            {campaigns.length === 0 ? (
+              <EmptyState
+                icon="campaign"
+                title="Chưa có chiến dịch quảng cáo"
+                description="Kết nối gian hàng và tạo chiến dịch để theo dõi ROAS tự động"
+                steps={[
+                  { label: 'Gian hàng', done: false },
+                  { label: 'Sản phẩm', done: false },
+                  { label: 'Quảng cáo', done: false },
+                  { label: 'Phân tích', done: false },
+                ]}
+              />
+            ) : (
+            <>
             {/* ROAS Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {campaigns.map(c => {
@@ -50,7 +67,7 @@ export const AdsScreen: React.FC = () => {
                   <div key={c.id} className="bg-white rounded-xl border border-outline-border p-5 shadow-sm">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex-1 min-w-0">
-                        <h3 className="font-heading text-[14px] font-bold text-on-surface truncate">{c.name}</h3>
+                        <h3 className="font-heading text-[13px] font-bold text-on-surface truncate">{c.name}</h3>
                         <p className=" text-[12px] text-on-surface-muted mt-0.5">{c.productName}</p>
                       </div>
                       <span className={`shrink-0 ml-2 px-2 py-0.5 rounded-full text-[11px] font-semibold ${channelLabel(c.channelAdType).color}`}>
@@ -111,25 +128,25 @@ export const AdsScreen: React.FC = () => {
                       <th className="px-4 font-semibold text-center">Trạng thái</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-outline-border text-[14px] ">
+                  <tbody className="divide-y divide-outline-border text-[13px] ">
                     {campaigns.map(c => {
                       const isHealthy = c.healthStatus === 'good';
                       return (
                         <tr key={c.id} className="hover:bg-surface-container-low/50 transition-colors">
-                          <td className="px-5 py-3.5">
+                          <td className="px-5 py-2.5">
                             <p className="font-semibold text-on-surface">{c.name}</p>
                             <p className="text-[12px] text-on-surface-muted mt-0.5">{c.productName} • {c.shopName}</p>
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-4 py-2.5">
                             <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${channelLabel(c.channelAdType).color}`}>
                               {channelLabel(c.channelAdType).label}
                             </span>
                           </td>
-                          <td className="px-4 py-3.5 capitalize">{c.objective}</td>
-                          <td className="px-4 py-3.5 text-right tabular-nums font-semibold">{fmt(c.dailyBudget)}</td>
-                          <td className="px-4 py-3.5 text-right tabular-nums font-semibold">{fmt(c.totalRevenue)}</td>
-                          <td className={`px-4 py-3.5 text-right tabular-nums font-bold ${isHealthy ? 'text-emerald-600' : 'text-red-600'}`}>{c.roasActual}x</td>
-                          <td className="px-4 py-3.5 text-center">
+                          <td className="px-4 py-2.5 capitalize">{c.objective}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{fmt(c.dailyBudget)}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{fmt(c.totalRevenue)}</td>
+                          <td className={`px-4 py-2.5 text-right tabular-nums font-bold ${isHealthy ? 'text-emerald-600' : 'text-red-600'}`}>{c.roasActual}x</td>
+                          <td className="px-4 py-2.5 text-center">
                             <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${isHealthy ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
                               <span className={`material-symbols-outlined text-[13px]`}>{isHealthy ? 'check_circle' : 'warning'}</span>
                               {isHealthy ? 'Tốt' : 'Cảnh báo'}
@@ -142,6 +159,8 @@ export const AdsScreen: React.FC = () => {
                 </table>
               </div>
             </div>
+          </>
+            )}
           </>
         )}
       </div>

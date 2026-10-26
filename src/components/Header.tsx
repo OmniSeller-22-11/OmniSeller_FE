@@ -40,12 +40,9 @@ export const Header: React.FC<HeaderProps> = ({
             />
           </div>
         ) : (
-          <div className="hidden md:flex items-center gap-2 text-on-surface-variant  text-[12px]">
+          <div className="hidden md:flex items-center gap-2 text-on-surface-variant text-[12px]">
             <span className="material-symbols-outlined text-[16px]">sync</span>
-            <span>
-              Trạng thái: <strong className="text-on-surface">Đã đồng bộ Shopee & TikTok Shop</strong>
-            </span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block ml-0.5"></span>
+            <span>OmniSeller</span>
           </div>
         )}
       </div>

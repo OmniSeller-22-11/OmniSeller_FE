@@ -67,7 +67,7 @@ export const ProductsScreen: React.FC = () => {
             <h1 className="font-heading text-[28px] font-bold text-on-surface tracking-tight">
               Danh mục sản phẩm đa kênh
             </h1>
-            <p className=" text-[14px] text-on-surface-variant mt-0.5">
+            <p className=" text-[13px] text-on-surface-variant mt-0.5">
               Đồng bộ giá, tồn kho và kiểm duyệt nội dung tự động với AI
             </p>
           </div>
@@ -97,7 +97,7 @@ export const ProductsScreen: React.FC = () => {
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Tìm sản phẩm theo tên..."
-            className="w-full h-10 pl-10 pr-4 rounded-lg border border-outline-border  text-[14px] bg-white focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none"
+            className="w-full h-10 pl-10 pr-4 rounded-lg border border-outline-border  text-[13px] bg-white focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none"
           />
         </div>
 
@@ -130,7 +130,7 @@ export const ProductsScreen: React.FC = () => {
                     <th className="px-4 font-semibold text-center w-40">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-outline-border text-[14px] ">
+                <tbody className="divide-y divide-outline-border text-[13px] ">
                   {products.map(p => {
                     const sb = stockBadge(p.stockStatus);
                     return (
@@ -144,7 +144,7 @@ export const ProductsScreen: React.FC = () => {
                       >
                         <td className="px-5 py-4">
                           <div>
-                            <p className="font-heading text-[14px] font-semibold text-on-surface">{p.name}</p>
+                            <p className="font-heading text-[13px] font-semibold text-on-surface">{p.name}</p>
                             <div className="flex items-center gap-2 mt-0.5 text-[11px] text-on-surface-muted">
                               <span className="font-mono bg-surface-container px-1.5 py-0.5 rounded text-primary">{p.sku}</span>
                               {p.categoryPath && <><span>•</span><span>{p.categoryPath}</span></>}

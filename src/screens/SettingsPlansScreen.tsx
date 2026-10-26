@@ -206,15 +206,11 @@ export const SettingsPlansScreen: React.FC = () => {
                     Tài khoản nhân viên
                   </span>
                   <span className=" text-[14px] font-semibold text-on-surface tabular-nums">
-                    2 / 3 <span className="text-on-surface-muted font-normal">(66%)</span>
+                    {(() => { const p = plans.find(p => p.code === currentPlan); return p ? `Tối đa ${p.maxStaff}` : '—'; })()}
                   </span>
                 </div>
-                <div className="w-full bg-surface-container-highest rounded-full h-2 overflow-hidden">
-                  <div className="bg-primary h-2 rounded-full transition-all duration-500" style={{ width: '66%' }}></div>
-                </div>
                 <div className="flex justify-between  text-[11px] text-on-surface-muted">
-                  <span>Đang dùng 2 vị trí</span>
-                  <span>Còn trống 1</span>
+                  <span>Vào Quản lý nhân viên để xem chi tiết</span>
                 </div>
               </div>
 

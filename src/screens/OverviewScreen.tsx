@@ -2,11 +2,12 @@ import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../contexts/AuthContext';
 import { aiApi, type AiReminderResponse } from '../api/aiApi';
-import { reportApi, type ReportSummaryDto } from '../api/reportApi';
+import { reportApi, type ReportSummaryDto, type DailyBreakdownDto } from '../api/reportApi';
 import { billingApi, type SubscriptionResponse } from '../api/billingApi';
 import { productApi } from '../api/productApi';
 import { shopApi, type ShopResponseDto } from '../api/shopApi';
-import { Chart, type ChartDataItem } from '../components/ui';
+import { Chart, type ChartDataItem, Sparkline } from '../components/ui';
+import { useToast } from '../components/ui/Toast';
 
 const severityConfig: Record<string, { icon: string; color: string; bg: string; border: string }> = {
   critical: { icon: 'error', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
@@ -33,6 +34,7 @@ const connectionStatusLabel = (status: string): { label: string; color: string; 
 export const OverviewScreen: React.FC = () => {
   const navigate = useNavigate();
   const { workspace, user } = useContext(AuthContext);
+  const { toast } = useToast();
   const [reminders, setReminders] = useState<AiReminderResponse[]>([]);
   const [dismissingId, setDismissingId] = useState<string | null>(null);
   const [reportSummary, setReportSummary] = useState<ReportSummaryDto | null>(null);
@@ -40,6 +42,7 @@ export const OverviewScreen: React.FC = () => {
   const [productCount, setProductCount] = useState<number | null>(null);
   const [shops, setShops] = useState<ShopResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [dailyBreakdown, setDailyBreakdown] = useState<DailyBreakdownDto[]>([]);
 
   useEffect(() => {
     if (!workspace) return;
@@ -50,6 +53,7 @@ export const OverviewScreen: React.FC = () => {
       billingApi.getSubscription(workspace.id).then(res => setSubscription(res.data.data)),
       productApi.getProducts(workspace.id, 0, 1).then(res => setProductCount(res.data.data.totalElements)),
       shopApi.getShops(workspace.id).then(res => setShops(res.data.data)),
+      reportApi.getDailyBreakdown(workspace.id, 14).then(res => setDailyBreakdown(res.data.data)),
     ]).finally(() => setLoading(false));
   }, [workspace]);
 
@@ -58,7 +62,7 @@ export const OverviewScreen: React.FC = () => {
     try {
       await aiApi.dismissReminder(id);
       setReminders(prev => prev.filter(r => r.id !== id));
-    } catch { /* silent */ }
+    } catch { toast('error', 'Không thể bỏ qua nhắc việc'); }
     setDismissingId(null);
   };
 
@@ -203,6 +207,7 @@ export const OverviewScreen: React.FC = () => {
                         disabled={dismissingId === reminder.id}
                         className="w-8 h-8 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-container flex items-center justify-center transition-colors disabled:opacity-50"
                         title="Bỏ qua"
+                        aria-label="Bỏ qua nhắc việc"
                       >
                         <span className="material-symbols-outlined text-[18px]">close</span>
                       </button>
@@ -214,60 +219,87 @@ export const OverviewScreen: React.FC = () => {
           )}
         </div>
 
-        {/* 4 KPI Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-5 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
+        {/* Hero Metric + 3 Secondary */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          {/* Main GMV hero card */}
+          <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between text-on-surface-muted">
-              <span className=" text-[13px] font-medium">Tổng doanh thu (GMV)</span>
+              <span className="text-[13px] font-medium">Tổng doanh thu (GMV)</span>
               <span className="material-symbols-outlined text-[20px] text-primary">payments</span>
             </div>
-            <div className="mt-3">
-              <span className="font-heading text-[26px] font-bold text-on-surface tabular-nums">
+            <div className="mt-2">
+              <span className="font-heading text-[32px] font-bold text-on-surface tabular-nums">
                 {loading ? '—' : formatVnd(reportSummary?.totalGmv ?? 0)}
               </span>
             </div>
+            {!loading && dailyBreakdown.length >= 2 && (
+              <div className="mt-3">
+                <Sparkline
+                  data={dailyBreakdown.map(d => d.gmv)}
+                  width={280}
+                  height={48}
+                  color="var(--color-primary)"
+                  ariaLabel="Xu hướng doanh thu 14 ngày"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 3 Secondary cards */}
+          <div className="bg-white p-5 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-on-surface-muted">
+              <span className="text-[13px] font-medium">Tổng đơn hàng</span>
+              <span className="material-symbols-outlined text-[20px] text-channel-shopee">shopping_cart</span>
+            </div>
+            <div className="mt-2">
+              <span className="font-heading text-[24px] font-bold text-on-surface tabular-nums">
+                {loading ? '—' : (reportSummary?.totalOrders ?? 0).toLocaleString('vi-VN')}
+              </span>
+              <span className="text-[13px] text-on-surface-muted ml-1">đơn</span>
+            </div>
+            {!loading && dailyBreakdown.length >= 2 && (
+              <Sparkline data={dailyBreakdown.map(d => d.orders)} width={120} height={28} color="var(--color-channel-shopee)" ariaLabel="Xu hướng đơn hàng" />
+            )}
           </div>
 
           <div className="bg-white p-5 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between text-on-surface-muted">
-              <span className=" text-[13px] font-medium">Tổng đơn hàng</span>
-              <span className="material-symbols-outlined text-[20px] text-[#EE4D2D]">shopping_cart</span>
+              <span className="text-[13px] font-medium">Lợi nhuận ròng</span>
+              <span className="material-symbols-outlined text-[20px] text-success">trending_up</span>
             </div>
-            <div className="mt-3">
-              <span className="font-heading text-[26px] font-bold text-on-surface tabular-nums">
-                {loading ? '—' : `${(reportSummary?.totalOrders ?? 0).toLocaleString('vi-VN')} đơn`}
+            <div className="mt-2">
+              <span className="font-heading text-[24px] font-bold text-success tabular-nums">
+                {loading ? '—' : formatVnd(reportSummary?.totalNetProfit ?? 0)}
               </span>
             </div>
+            {!loading && dailyBreakdown.length >= 2 && (
+              <Sparkline data={dailyBreakdown.map(d => d.netProfit)} width={120} height={28} color="var(--color-success)" ariaLabel="Xu hướng lợi nhuận" />
+            )}
           </div>
+        </div>
 
-          <div className="bg-white p-5 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-on-surface-muted">
-              <span className=" text-[13px] font-medium">Sản phẩm</span>
-              <span className="material-symbols-outlined text-[20px] text-success">inventory</span>
-            </div>
-            <div className="mt-3">
-              <span className="font-heading text-[26px] font-bold text-on-surface tabular-nums">
-                {loading ? '—' : `${productCount ?? 0} sản phẩm`}
-              </span>
-            </div>
+        {/* Secondary info row */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          <div className="bg-white p-4 rounded-xl border border-outline-border shadow-xs">
+            <p className="text-[12px] text-on-surface-muted">Sản phẩm</p>
+            <p className="font-heading text-[20px] font-bold text-on-surface tabular-nums mt-1">
+              {loading ? '—' : productCount ?? 0}
+            </p>
           </div>
-
-          <div className="bg-white p-5 rounded-xl border border-outline-border shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-on-surface-muted">
-              <span className=" text-[13px] font-medium">Lượt hỏi AI đã dùng</span>
-              <span className="material-symbols-outlined text-[20px] text-primary-container">psychology</span>
-            </div>
-            <div className="mt-3">
-              <span className="font-heading text-[26px] font-bold text-primary-container tabular-nums">
-                {loading ? '—' : `${aiUsed} / ${aiQuota}`}
-              </span>
-              {!loading && aiQuota > 0 && (
-                <div className="flex items-center gap-1.5 mt-1 text-[12px] ">
-                  <span className="text-primary-container font-medium">Còn {aiRemaining} lượt</span>
-                  {resetDate && <span className="text-on-surface-muted">· Reset ngày {resetDate}</span>}
-                </div>
-              )}
-            </div>
+          <div className="bg-white p-4 rounded-xl border border-outline-border shadow-xs">
+            <p className="text-[12px] text-on-surface-muted">ROAS trung bình</p>
+            <p className="font-heading text-[20px] font-bold text-on-surface tabular-nums mt-1">
+              {loading ? '—' : (reportSummary?.avgRoas ?? 0).toFixed(1) + 'x'}
+            </p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-outline-border shadow-xs">
+            <p className="text-[12px] text-on-surface-muted">AI đã dùng</p>
+            <p className="font-heading text-[20px] font-bold text-primary-container tabular-nums mt-1">
+              {loading ? '—' : aiUsed + ' / ' + aiQuota}
+            </p>
+            {!loading && resetDate && (
+              <p className="text-[11px] text-on-surface-muted mt-0.5">Reset ngày {resetDate}</p>
+            )}
           </div>
         </div>
 

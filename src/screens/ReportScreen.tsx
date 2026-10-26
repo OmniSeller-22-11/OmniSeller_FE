@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { AuthContext } from '../contexts/AuthContext';
 import { reportApi, type OrderHeaderDto, type ReportSummaryDto } from '../api/reportApi';
+import { EmptyState } from '../components/ui/EmptyState';
+import { useToast } from '../components/ui/Toast';
 
 export const ReportScreen: React.FC = () => {
   const { workspace } = useContext(AuthContext);
+  const { toast } = useToast();
   const [summary, setSummary] = useState<ReportSummaryDto | null>(null);
   const [orders, setOrders] = useState<OrderHeaderDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -17,7 +20,7 @@ export const ReportScreen: React.FC = () => {
       setSummary(sumRes.data.data);
       setOrders(ordRes.data.data.content);
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch(() => { setLoading(false); toast('error', 'Không thể tải báo cáo'); });
   }, [workspace]);
 
   const fmt = (v: number) => v.toLocaleString('vi-VN') + '₫';
@@ -40,7 +43,7 @@ export const ReportScreen: React.FC = () => {
           <h1 className="font-heading text-[28px] font-bold text-on-surface tracking-tight">
             Báo cáo & Phân tích
           </h1>
-          <p className=" text-[14px] text-on-surface-variant mt-0.5">
+          <p className=" text-[13px] text-on-surface-variant mt-0.5">
             Tổng quan hiệu quả kinh doanh theo đơn hàng và kênh bán
           </p>
         </div>
@@ -51,6 +54,20 @@ export const ReportScreen: React.FC = () => {
           </div>
         ) : (
           <>
+            {!summary && orders.length === 0 ? (
+              <EmptyState
+                icon="assessment"
+                title="Chưa có dữ liệu báo cáo"
+                description="Đồng bộ đơn hàng từ các kênh bán để xem phân tích kinh doanh"
+                steps={[
+                  { label: 'Gian hàng', done: false },
+                  { label: 'Sản phẩm', done: false },
+                  { label: 'Tổng quan', done: false },
+                  { label: 'Phân tích', done: false },
+                ]}
+              />
+            ) : (
+            <>
             {/* KPI Cards */}
             {summary && (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -89,20 +106,20 @@ export const ReportScreen: React.FC = () => {
                       <th className="px-4 font-semibold">Thời gian</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-outline-border text-[14px] ">
+                  <tbody className="divide-y divide-outline-border text-[13px] ">
                     {orders.map(o => {
                       const st = statusLabel(o.status);
                       return (
                         <tr key={o.id} className="hover:bg-surface-container-low/50 transition-colors">
-                          <td className="px-5 py-3.5">
+                          <td className="px-5 py-2.5">
                             <span className="font-mono text-[13px] text-primary">{o.externalOrderId}</span>
                           </td>
-                          <td className="px-4 py-3.5 text-center tabular-nums">{o.itemCount}</td>
-                          <td className="px-4 py-3.5 text-right tabular-nums font-semibold">{fmt(o.totalAmount)}</td>
-                          <td className="px-4 py-3.5 text-center">
+                          <td className="px-4 py-2.5 text-center tabular-nums">{o.itemCount}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{fmt(o.totalAmount)}</td>
+                          <td className="px-4 py-2.5 text-center">
                             <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${st.color}`}>{st.label}</span>
                           </td>
-                          <td className="px-4 py-3.5 text-[13px] text-on-surface-muted">
+                          <td className="px-4 py-2.5 text-[13px] text-on-surface-muted">
                             {new Date(o.orderedAt).toLocaleString('vi-VN')}
                           </td>
                         </tr>
@@ -112,6 +129,8 @@ export const ReportScreen: React.FC = () => {
                 </table>
               </div>
             </div>
+          </>
+            )}
           </>
         )}
       </div>

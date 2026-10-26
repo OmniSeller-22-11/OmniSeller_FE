@@ -91,12 +91,12 @@ export const SettingsActivityScreen: React.FC = () => {
           ? {
               ...l,
               needAttention: false,
-              summaryTitle: `Đã khôi phục giá Máy xay mini về 450.000₫ (bởi Hoàng Lân)`,
+              summaryTitle: `Đã khôi phục thay đổi (bởi ${selectedLog.user.name})`,
               detailItem: l.detailItem
                 ? {
                     ...l.detailItem,
-                    before: '420.000₫',
-                    after: '450.000₫',
+                    before: l.detailItem.after,
+                    after: l.detailItem.before,
                     canRollback: false,
                   }
                 : undefined,
@@ -109,9 +109,7 @@ export const SettingsActivityScreen: React.FC = () => {
   };
 
   const filteredLogs = logs.filter(log => {
-    if (staffFilter === 'hoang-lan' && !log.user.name.includes('Hoàng Lân')) return false;
-    if (staffFilter === 'minh-anh' && !log.user.name.includes('Minh Anh')) return false;
-    if (staffFilter === 'thu-ha' && !log.user.name.includes('Thu Hà')) return false;
+    if (staffFilter !== 'all' && log.user.name !== staffFilter) return false;
 
     if (typeFilter === 'price' && log.category !== 'Giá') return false;
     if (typeFilter === 'auth' && log.category !== 'Phân quyền') return false;
@@ -222,9 +220,9 @@ export const SettingsActivityScreen: React.FC = () => {
                     className="w-full h-10 pl-9 pr-8 bg-surface-container-low text-on-surface  text-[12px] rounded-lg appearance-none focus:outline-none focus:bg-white focus:ring-1 focus:ring-primary-container transition-all cursor-pointer border border-transparent"
                   >
                     <option value="all">Tất cả nhân viên (3)</option>
-                    <option value="hoang-lan">Hoàng Lân (Chủ tài khoản)</option>
-                    <option value="minh-anh">Trần Minh Anh (Quản lý)</option>
-                    <option value="thu-ha">Lê Thu Hà (Nhân viên)</option>
+                    {[...new Set(logs.map(l => l.user.name))].map(name => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
                   </select>
                   <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[18px] text-on-surface-muted pointer-events-none">
                     person
@@ -388,15 +386,7 @@ export const SettingsActivityScreen: React.FC = () => {
                             </div>
 
                             <p className=" text-[14px] text-on-surface truncate">
-                              {log.id === 'log-1' ? (
-                                <span>
-                                  Đổi giá <span className="font-semibold text-primary">Máy xay mini</span> từ{' '}
-                                  <span className="line-through text-rose-500">450.000₫</span> thành{' '}
-                                  <span className="font-semibold text-emerald-600">420.000₫</span>
-                                </span>
-                              ) : (
-                                log.summaryTitle
-                              )}
+                              {log.summaryTitle}
                             </p>
                           </div>
                         </div>

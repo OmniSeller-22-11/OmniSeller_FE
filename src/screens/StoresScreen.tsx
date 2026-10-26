@@ -122,8 +122,8 @@ export const StoresScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Warning Banner */}
-        {!bannerDismissed && (
+        {/* Warning Banner — shown only when a store needs reconnecting */}
+        {!bannerDismissed && attentionCount > 0 && (
           <div className="bg-amber-50 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-sm border border-amber-200">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 text-warning">
@@ -132,7 +132,7 @@ export const StoresScreen: React.FC = () => {
                 </span>
               </div>
               <p className=" text-[14px] text-amber-900 leading-snug">
-                Shopee • 22.11 Outlet: Phiên đăng nhập đã hết hạn, vui lòng kết nối lại để tiếp tục đồng bộ tồn kho
+                {stores.filter(s => s.status === 'reconnect_needed' || s.status === 'error').map(s => s.name).join(', ')}: Phiên đăng nhập đã hết hạn, vui lòng kết nối lại
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0 self-end md:self-auto">

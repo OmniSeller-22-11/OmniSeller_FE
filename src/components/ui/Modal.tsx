@@ -27,16 +27,42 @@ export const Modal: React.FC<ModalProps> = ({
   const overlayRef = useRef<HTMLDivElement>(null);
   const shouldReduceMotion = useReducedMotion();
 
+  const contentRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    previousFocusRef.current = document.activeElement as HTMLElement;
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    // Focus trap: trap Tab within modal
+    const handleTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !contentRef.current) return;
+      const focusable = contentRef.current.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     document.addEventListener('keydown', handleEsc);
+    document.addEventListener('keydown', handleTab);
     document.body.style.overflow = 'hidden';
+    // Auto-focus the modal
+    requestAnimationFrame(() => contentRef.current?.focus());
     return () => {
       document.removeEventListener('keydown', handleEsc);
+      document.removeEventListener('keydown', handleTab);
       document.body.style.overflow = '';
+      previousFocusRef.current?.focus();
     };
   }, [open, onClose]);
 
@@ -55,6 +81,11 @@ export const Modal: React.FC<ModalProps> = ({
           transition={{ duration: 0.2 }}
         >
           <motion.div
+            ref={contentRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
             className={`
               w-full ${sizeClasses[size]} bg-surface-container-lowest rounded-[var(--radius-xl)]
               shadow-xl border border-outline-border flex flex-col max-h-[85vh]
@@ -70,6 +101,7 @@ export const Modal: React.FC<ModalProps> = ({
                 <h2 className="font-headline-sm text-on-surface">{title}</h2>
                 <button
                   onClick={onClose}
+                  aria-label="Đóng"
                   className="w-8 h-8 flex items-center justify-center rounded-[var(--radius-sm)] text-on-surface-muted hover:bg-surface-container-high hover:text-on-surface transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[20px]">close</span>
