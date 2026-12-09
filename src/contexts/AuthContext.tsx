@@ -8,6 +8,7 @@ interface AuthUser {
   email: string;
   name: string;
   avatarInitials: string;
+  platformAdmin?: boolean;
 }
 
 interface AuthWorkspace {
@@ -17,6 +18,10 @@ interface AuthWorkspace {
   planName: string;
 }
 
+export interface GoogleLoginResult {
+  isNewUser: boolean;
+}
+
 interface AuthContextType {
   user: AuthUser | null;
   workspace: AuthWorkspace | null;
@@ -24,6 +29,7 @@ interface AuthContextType {
   isLoading: boolean;
   loginWithCredentials: (email: string, password: string) => Promise<void>;
   registerUser: (data: { email: string; password: string; name: string; workspaceName: string }) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<GoogleLoginResult>;
   logout: () => Promise<void>;
 }
 
@@ -34,6 +40,7 @@ export const AuthContext = createContext<AuthContextType>({
   isLoading: true,
   loginWithCredentials: async () => {},
   registerUser: async () => {},
+  loginWithGoogle: async () => ({ isNewUser: false }),
   logout: async () => {},
 });
 
@@ -82,12 +89,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     handleAuthResponse(data.data);
   }, [handleAuthResponse]);
 
+  const loginWithGoogle = useCallback(async (credential: string): Promise<GoogleLoginResult> => {
+    const response = await authApi.google(credential);
+    handleAuthResponse(response.data.data);
+    return { isNewUser: response.status === 201 };
+  }, [handleAuthResponse]);
+
   const logout = useCallback(async () => {
-    try {
-      await authApi.logout();
-    } catch {
-      // ignore
-    }
+    await authApi.logout().catch(() => undefined);
     accessTokenRef.current = null;
     clearStorage();
     setUserState(null);
@@ -103,6 +112,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         loginWithCredentials,
         registerUser,
+        loginWithGoogle,
         logout,
       }}
     >

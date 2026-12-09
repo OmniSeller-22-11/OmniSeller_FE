@@ -1,54 +1,54 @@
 @import "tailwindcss";
 
 @theme {
-  /* ─── Primary ─── */
-  --color-primary: #431dc1;
-  --color-primary-container: #5b3fd9;
-  --color-primary-hover: #4d32c2;
+  /* ─── Primary (22.11: accent red for emphasis, ink for strong UI) ─── */
+  --color-primary: #A3201B;
+  --color-primary-container: #141414;
+  --color-primary-hover: #2E2924;
   --color-on-primary: #ffffff;
-  --color-on-primary-container: #d8d0ff;
-  --color-primary-fixed: #e5deff;
-  --color-primary-fixed-dim: #c8bfff;
+  --color-on-primary-container: #EDE3D3;
+  --color-primary-fixed: #F6E4E1;
+  --color-primary-fixed-dim: #EBC9C4;
 
   /* ─── Surface ─── */
-  --color-surface: #fdf8ff;
-  --color-surface-dim: #dcd5fd;
-  --color-surface-bright: #fdf8ff;
+  --color-surface: #F8F3EB;
+  --color-surface-dim: #DDD2C0;
+  --color-surface-bright: #FBF8F3;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f7f1ff;
-  --color-surface-container: #f1ebff;
-  --color-surface-container-high: #ebe5ff;
-  --color-surface-container-highest: #e5deff;
+  --color-surface-container-low: #F4EEE5;
+  --color-surface-container: #EFE8DD;
+  --color-surface-container-high: #EAE2D5;
+  --color-surface-container-highest: #E3D9C9;
 
   /* ─── On Surface ─── */
-  --color-on-surface: #1b1735;
-  --color-on-surface-variant: #484555;
-  --color-on-surface-muted: #6B6785;
-  --color-inverse-surface: #312c4b;
-  --color-inverse-on-surface: #f4eeff;
+  --color-on-surface: #141414;
+  --color-on-surface-variant: #4A443D;
+  --color-on-surface-muted: #5F574E;
+  --color-inverse-surface: #141414;
+  --color-inverse-on-surface: #F8F3EB;
 
   /* ─── Outline ─── */
-  --color-outline: #787586;
-  --color-outline-variant: #c9c4d7;
-  --color-outline-border: #E4E1F0;
+  --color-outline: #8C8274;
+  --color-outline-variant: #D8CDBB;
+  --color-outline-border: #E2D6C4;
 
   /* ─── Secondary ─── */
-  --color-secondary: #5e5e67;
-  --color-secondary-container: #e3e1ec;
-  --color-on-secondary-container: #64646d;
+  --color-secondary: #5F574E;
+  --color-secondary-container: #EDE3D3;
+  --color-on-secondary-container: #4A443D;
 
   /* ─── Error ─── */
-  --color-error: #ba1a1a;
-  --color-error-container: #ffdad6;
-  --color-on-error-container: #93000a;
+  --color-error: #B42318;
+  --color-error-container: #FDECEA;
+  --color-on-error-container: #8E1B16;
 
   /* ─── Success ─── */
   --color-success: #0E7A3D;
-  --color-success-container: #E7F7ED;
+  --color-success-container: #E6F4EA;
 
   /* ─── Warning ─── */
   --color-warning: #8A5A00;
-  --color-warning-container: #FFF3E0;
+  --color-warning-container: #FFF1DA;
 
   /* ─── Channel (entity-bound, fixed order) ─── */
   --color-channel-shopee: #EE4D2D;
@@ -56,17 +56,36 @@
   --color-channel-web: #2563EB;
 
   /* ─── Chart Categorical Palette (non-channel series) ─── */
-  --color-chart-1: #7C3AED;
-  --color-chart-2: #0369A1;
-  --color-chart-3: #92400E;
-  --color-chart-4: #059669;
-  --color-chart-5: #1E3A5F;
-  --color-chart-6: #BE185D;
+  --color-chart-1: #141414;
+  --color-chart-2: #C9A27E;
+  --color-chart-3: #A3201B;
+  --color-chart-4: #0E7A3D;
+  --color-chart-5: #2563EB;
+  --color-chart-6: #8C7A68;
 
+  --shadow-xs: 0 1px 2px rgba(20, 20, 20, 0.04);
+  --shadow-sm: 0 1px 3px rgba(20, 20, 20, 0.06), 0 1px 2px rgba(20, 20, 20, 0.04);
+  --shadow-md: 0 8px 24px -12px rgba(20, 20, 20, 0.18);
+  --shadow-lg: 0 18px 40px -20px rgba(20, 20, 20, 0.28);
+  --shadow-xl: 0 28px 60px -28px rgba(20, 20, 20, 0.35);
+
+  /* ─── 22.11 Creative brand ─── */
+  --color-brand-ink: #141414;
+  --color-brand-paper: #F8F3EB;
+  --color-brand-sand: #EDE3D3;
+  --color-brand-kraft: #C9A27E;
+  --color-brand-line: #E2D6C4;
+  --color-brand-muted: #5F574E;
+  --color-brand-muted-on-ink: #A9A096;
+  --color-brand-accent: #A3201B;
+  --color-brand-accent-hover: #861A16;
+  --color-brand-red: #C0302A;
+  --font-display: 'Bricolage Grotesque', 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-brand: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* ─── Font Family ─── */
-  --font-heading: 'Be Vietnam Pro', sans-serif;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Bricolage Grotesque', 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   /* ─── Spacing (8pt grid) ─── */
   --spacing-space-xs: 0.25rem;
@@ -83,7 +102,8 @@
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
 }
 
 @layer base {
@@ -100,10 +120,10 @@
 
 .font-headline-xl {
   font-family: var(--font-heading);
-  font-size: 28px;
-  line-height: 36px;
-  letter-spacing: -0.02em;
-  font-weight: 600;
+  font-size: clamp(26px, 2.2vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-weight: 700;
 }
 
 .font-headline-lg {
@@ -111,7 +131,7 @@
   font-size: 20px;
   line-height: 28px;
   letter-spacing: -0.015em;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .font-headline-sm {
@@ -119,7 +139,7 @@
   font-size: 16px;
   line-height: 24px;
   letter-spacing: -0.01em;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .font-body-lg {
@@ -179,6 +199,7 @@
   direction: ltr;
   -webkit-font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
+  font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 24;
 }
 
 /* ─── Skeleton Shimmer ─── */
@@ -199,8 +220,12 @@
   animation: shimmer 1.5s ease-in-out infinite;
 }
 
-/* motion/react components use useReducedMotion(); this covers plain CSS
-   transitions and keyframes (sidebar drawer, skeleton shimmer). */
+.skeleton-shimmer-ink {
+  background: linear-gradient(90deg, rgba(248, 243, 235, 0.06) 25%, rgba(248, 243, 235, 0.12) 50%, rgba(248, 243, 235, 0.06) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -210,4 +235,173 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ─── 22.11 landing motion ─── */
+
+@keyframes brand-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.brand-marquee-track {
+  animation: brand-marquee 40s linear infinite;
+}
+
+.brand-marquee-track--reverse {
+  animation-direction: reverse;
+  animation-duration: 32s;
+}
+
+.brand-marquee:hover .brand-marquee-track,
+.brand-marquee[data-paused='true'] .brand-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes brand-flow {
+  to { stroke-dashoffset: -24; }
+}
+
+.brand-flow-line {
+  stroke-dasharray: 4 8;
+  animation: brand-flow 1.2s linear infinite;
+}
+
+.brand-grain {
+  background-image: radial-gradient(rgba(20, 20, 20, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.brand-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.brand-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.28) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 700ms ease;
+}
+
+.brand-shine:hover::after {
+  transform: translateX(120%);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+html:has([data-brand-site]) {
+  scrollbar-width: thin;
+  scrollbar-color: #C9A27E transparent;
+}
+
+html:has([data-brand-site])::-webkit-scrollbar {
+  width: 8px;
+}
+
+html:has([data-brand-site])::-webkit-scrollbar-thumb {
+  background: #C9A27E;
+  border-radius: 999px;
+}
+
+html:has([data-brand-auth]) {
+  scrollbar-width: none;
+}
+
+html:has([data-brand-auth])::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-marquee-track {
+    animation-duration: 90s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .brand-marquee-track--reverse {
+    animation-duration: 75s !important;
+  }
+
+  .brand-flow-line {
+    animation: none !important;
+  }
+}
+
+/* ─── 22.11 site editor ─── */
+
+[data-site-editing] [data-slot] {
+  cursor: pointer;
+}
+
+[data-site-editing] [data-slot-hover] {
+  outline: 2px dashed var(--color-brand-accent) !important;
+  outline-offset: 3px;
+}
+
+[data-site-editing] [data-slot-selected] {
+  outline: 2px solid var(--color-brand-accent) !important;
+  outline-offset: 3px;
+}
+
+[data-site-editing] [data-slot-hidden] {
+  opacity: 0.4;
+  outline: 1px dashed var(--color-brand-kraft);
+  outline-offset: 2px;
+}
+
+@keyframes auth-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+.editor-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(20, 20, 20, 0.18) transparent;
+  overscroll-behavior: contain;
+}
+
+.cp-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgba(20, 20, 20, 0.1);
+}
+
+.cp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 0;
+  box-shadow: 0 0 0 1px rgba(20, 20, 20, 0.25), 0 2px 6px rgba(20, 20, 20, 0.35);
+}
+
+.cp-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 0;
+  box-shadow: 0 0 0 1px rgba(20, 20, 20, 0.25), 0 2px 6px rgba(20, 20, 20, 0.35);
+}
+
+.cp-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px #141414, 0 2px 6px rgba(20, 20, 20, 0.35);
 }

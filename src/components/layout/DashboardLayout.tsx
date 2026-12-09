@@ -1,115 +1,173 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Sidebar } from '../Sidebar';
 import { Header } from '../Header';
+import { CommandPalette, type PaletteAction } from './CommandPalette';
+import { initialsOf, routeForPath } from './navigation';
+import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../ui/Toast';
+import { WorkspaceSignalsProvider, useWorkspaceSignals } from '../../contexts/WorkspaceSignalsContext';
 
-const pathToRoute: Record<string, string> = {
-  '/overview': 'overview',
-  '/products': 'products',
-  '/stores': 'stores',
-  '/ai-tasks': 'ai-tasks',
-  '/pricing': 'pricing',
-  '/ads': 'ads',
-  '/report': 'report',
-  '/promotions': 'promotions',
-  '/content-check': 'content-check',
-  '/settings/plans': 'settings-plans',
-  '/settings/staff': 'settings-staff',
-  '/settings/activity': 'settings-activity',
-};
+function formatClock(date: Date): string {
+  return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
 
-const routeToPath: Record<string, string> = {
-  'overview': '/overview',
-  'products': '/products',
-  'stores': '/stores',
-  'ai-tasks': '/ai-tasks',
-  'pricing': '/pricing',
-  'ads': '/ads',
-  'report': '/report',
-  'promotions': '/promotions',
-  'content-check': '/content-check',
-  'settings-plans': '/settings/plans',
-  'settings-staff': '/settings/staff',
-  'settings-activity': '/settings/activity',
-};
-
-export const DashboardLayout: React.FC = () => {
+const DashboardShell: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [isQuickSyncing, setIsQuickSyncing] = useState(false);
-  const [syncToast, setSyncToast] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const { user, workspace, logout } = useAuth();
+  const { toast } = useToast();
+  const { shops, openReminders, subscription, syncing, lastSyncRequestedAt, quickSync } = useWorkspaceSignals();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const shouldReduceMotion = useReducedMotion();
-  const currentRoute = pathToRoute[location.pathname] || 'overview';
+  const current = routeForPath(location.pathname);
+  const isProductEdit = /^\/products\/[^/]+\/edit$/.test(location.pathname);
 
-  // Close the mobile drawer whenever the route changes.
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname]);
 
-  const handleNavigate = (route: string) => {
-    const path = routeToPath[route];
-    if (path) {
-      navigate(path);
-    }
-  };
+  useEffect(() => {
+    document.title = `${current.label} · 22.11 Creative`;
+  }, [current.label]);
 
-  const handleQuickSync = () => {
-    setIsQuickSyncing(true);
-    // Quick sync is UI feedback only — real sync is handled by backend scheduler
-    setSyncToast(true);
-    setIsQuickSyncing(false);
-    setTimeout(() => setSyncToast(false), 3000);
-  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((value) => !value);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sidebarOpen]);
+
+  const go = useCallback((path: string) => navigate(path), [navigate]);
+
+  const handleQuickSync = useCallback(async () => {
+    if (shops.length === 0) {
+      toast('info', 'Chưa có gian hàng nào để đồng bộ. Kết nối Shopee, TikTok Shop hoặc website trước nhé.');
+      navigate('/stores');
+      return;
+    }
+    const { requested, failed } = await quickSync();
+    if (requested === 0) {
+      toast('warning', 'Các gian hàng đều đã hết hạn kết nối. Kết nối lại trong trang Gian hàng để đồng bộ.');
+      return;
+    }
+    if (failed === 0) {
+      toast('success', `Đã gửi yêu cầu đồng bộ ${requested} gian hàng. Dữ liệu mới sẽ có sau ít phút.`);
+    } else if (failed < requested) {
+      toast('warning', `Đã gửi ${requested - failed}/${requested} gian hàng. ${failed} gian hàng chưa nhận yêu cầu, thử lại sau.`);
+    } else {
+      toast('error', 'Không gửi được yêu cầu đồng bộ. Kiểm tra kết nối mạng rồi thử lại.');
+    }
+  }, [shops.length, quickSync, toast, navigate]);
+
+  const handleLogout = useCallback(async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  }, [logout, navigate]);
+
+  const paletteActions = useMemo<PaletteAction[]>(
+    () => [
+      { id: 'sync', label: 'Đồng bộ tất cả gian hàng', hint: 'Lấy đơn và tồn kho mới', icon: 'sync', run: () => void handleQuickSync() },
+      { id: 'connect', label: 'Kết nối gian hàng mới', hint: 'Shopee, TikTok Shop, website', icon: 'add_link', run: () => go('/stores') },
+      { id: 'reminders', label: 'Xem việc AI nhắc', hint: `${openReminders.length} việc đang mở`, icon: 'notifications', run: () => go('/ai-tasks') },
+      { id: 'profit', label: 'Tính lợi nhuận một sản phẩm', hint: 'Phí sàn, giá vốn, quảng cáo', icon: 'calculate', run: () => go('/pricing') },
+      { id: 'logout', label: 'Đăng xuất', hint: user?.email ?? '', icon: 'logout', run: () => void handleLogout() },
+    ],
+    [handleQuickSync, handleLogout, go, openReminders.length, user?.email],
+  );
+
+  const userName = user?.name || 'Người dùng';
+  const syncHint = lastSyncRequestedAt
+    ? `Đã gửi yêu cầu đồng bộ lúc ${formatClock(lastSyncRequestedAt)}`
+    : shops.length > 0
+      ? `Đồng bộ ${shops.length} gian hàng`
+      : 'Chưa kết nối gian hàng';
 
   return (
-    <div className="min-h-screen">
-      {syncToast && (
-        <div className="fixed top-20 right-6 z-50 bg-success text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2  text-[13px] animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px]">cloud_done</span>
-          <span>Đã đồng bộ nhanh thành công!</span>
-        </div>
-      )}
-
-      {/* Scrim behind the mobile drawer; absent from lg: up */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/40 z-40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
+    <div className="min-h-dvh bg-brand-paper">
+      <AnimatePresence>
+        {sidebarOpen && (
+          <motion.button
+            type="button"
+            aria-label="Đóng menu"
+            onClick={() => setSidebarOpen(false)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-40 bg-brand-ink/50 backdrop-blur-[1px] lg:hidden cursor-default"
+          />
+        )}
+      </AnimatePresence>
 
       <Sidebar
-        currentRoute={currentRoute}
-        onNavigate={handleNavigate}
+        currentRoute={current.route}
+        onNavigate={go}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        workspaceName={workspace?.name ?? ''}
+        planName={subscription?.planName ?? workspace?.planName ?? ''}
+        aiUsed={subscription ? subscription.aiUsedCount : null}
+        aiQuota={subscription ? subscription.aiQuotaMonthly : null}
+        reminderCount={openReminders.length}
       />
-      <div className="lg:pl-[240px]">
+
+      <div className="lg:pl-[264px]">
         <Header
-          onQuickSync={handleQuickSync}
-          isSyncing={isQuickSyncing}
-          onNavigate={handleNavigate}
-          showSearchBar={currentRoute === 'stores' || currentRoute === 'products'}
+          workspaceName={workspace?.name ?? ''}
+          pageLabel={current.label}
+          subPageLabel={isProductEdit ? 'Chỉnh sửa' : undefined}
+          onParentClick={() => go('/products')}
           onMenuClick={() => setSidebarOpen(true)}
+          onOpenPalette={() => setPaletteOpen(true)}
+          onQuickSync={() => void handleQuickSync()}
+          syncing={syncing}
+          syncHint={syncHint}
+          reminders={openReminders}
+          onOpenReminders={() => go('/ai-tasks')}
+          userName={userName}
+          userEmail={user?.email ?? ''}
+          userInitials={initialsOf(userName)}
+          onNavigate={go}
+          onLogout={() => void handleLogout()}
         />
-        <main className="w-full pt-16 min-h-screen bg-surface">
-          <AnimatePresence mode="wait">
-              <motion.div
-                key={location.pathname}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
-                transition={{ duration: 0.2 }}
-              >
-                <Outlet />
-              </motion.div>
-            </AnimatePresence>
+        <main id="main" className="w-full pt-16 min-h-dvh">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={location.pathname}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNavigate={go} actions={paletteActions} />
     </div>
   );
 };
+
+export const DashboardLayout: React.FC = () => (
+  <WorkspaceSignalsProvider>
+    <DashboardShell />
+  </WorkspaceSignalsProvider>
+);

@@ -22,7 +22,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose }) =
 
         <div className="flex items-center gap-2 mb-3">
           <span className="px-2.5 py-1 rounded-full bg-primary-container/10 text-primary-container text-[11px] font-bold uppercase tracking-wider">
-            OMNISELLER PRO
+            22.11 CREATIVE PRO
           </span>
           <span className="text-[12px] text-amber-600 font-semibold flex items-center gap-1">
             <span className="material-symbols-outlined text-[14px]">bolt</span>
@@ -30,7 +30,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose }) =
           </span>
         </div>
 
-        <h2 className="font-heading text-[22px] font-bold text-on-surface tracking-tight mb-2">
+        <h2 className="font-heading font-bold tracking-[-0.015em] text-[22px] text-on-surface mb-2">
           Tối ưu hoá doanh số & tự động hoá vận hành với AI Commerce
         </h2>
         <p className=" text-[12px] text-on-surface-muted mb-6 leading-relaxed">
@@ -51,7 +51,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose }) =
           </div>
 
           <div className="flex items-start gap-3 p-3 rounded-xl bg-surface border border-outline-border">
-            <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-purple-100 text-brand-accent flex items-center justify-center shrink-0">
               <span className="material-symbols-outlined text-[18px]">waterfall_chart</span>
             </div>
             <div>
@@ -75,10 +75,10 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose }) =
           </div>
         </div>
 
-        <div className="bg-gradient-to-r from-primary-container/5 to-purple-500/5 p-4 rounded-xl border border-primary-container/20 mb-6 flex items-baseline justify-between">
+        <div className="bg-gradient-to-r from-primary-container/5 to-brand-kraft/10 p-4 rounded-xl border border-primary-container/20 mb-6 flex items-baseline justify-between">
           <div>
             <span className=" text-[12px] text-on-surface-muted block">Gói Pro thường niên</span>
-            <span className="font-heading text-[24px] font-black text-primary-container">499.000₫</span>
+            <span className="font-heading font-extrabold tracking-[-0.025em] text-[24px] font-black text-primary-container">499.000₫</span>
             <span className=" text-[12px] text-on-surface-muted"> / tháng (thanh toán năm)</span>
           </div>
           <span className="text-[11px] bg-emerald-500 text-white font-bold px-2 py-0.5 rounded-full">
@@ -95,7 +95,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose }) =
           </button>
           <button
             onClick={() => { navigate('/settings/plans'); onClose(); }}
-            className="flex-1 py-3 bg-primary-container text-white rounded-xl  text-[13px] font-bold hover:bg-primary shadow-lg shadow-primary-container/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="flex-1 py-3 bg-primary-container text-white rounded-xl  text-[13px] font-bold hover:bg-primary-hover shadow-lg shadow-primary-container/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <span className="material-symbols-outlined text-[16px]">rocket_launch</span>
             <span>Nâng cấp ngay</span>

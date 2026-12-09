@@ -17,14 +17,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="font-label-md text-on-surface mb-1.5"
+            className="text-[14px] font-medium text-brand-ink mb-1.5"
           >
             {label}
           </label>
         )}
         <div className="relative flex items-center">
           {leftIcon && (
-            <span className="absolute left-3 text-on-surface-muted flex items-center pointer-events-none">
+            <span className="absolute left-3 text-brand-muted flex items-center pointer-events-none">
               {leftIcon}
             </span>
           )}
@@ -32,13 +32,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             id={inputId}
             className={`
-              w-full h-11 border rounded-[var(--radius-md)] bg-surface-container-lowest
-              font-body-md text-on-surface placeholder:text-on-surface-muted
-              focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container
-              transition-colors
+              w-full h-11 border rounded-[12px] bg-white
+              text-[14px] text-brand-ink placeholder:text-brand-muted/70
+              focus:outline-none focus:border-brand-ink focus:ring-4 focus:ring-brand-ink/10
+              transition-[border-color,box-shadow]
               ${leftIcon ? 'pl-10' : 'pl-3.5'}
               ${rightIcon ? 'pr-10' : 'pr-3.5'}
-              ${error ? 'border-error' : 'border-outline-border'}
+              ${error ? 'border-error' : 'border-brand-line hover:border-brand-ink/30'}
               ${className}
             `.trim()}
             {...props}
@@ -50,10 +50,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error && (
-          <span className="mt-1 font-body-sm text-error">{error}</span>
+          <span className="mt-1.5 text-[13px] text-error">{error}</span>
         )}
         {hint && !error && (
-          <span className="mt-1 font-body-sm text-on-surface-muted">{hint}</span>
+          <span className="mt-1.5 text-[13px] text-brand-muted">{hint}</span>
         )}
       </div>
     );

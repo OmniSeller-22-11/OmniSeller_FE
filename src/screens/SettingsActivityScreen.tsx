@@ -1,743 +1,270 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ActivityLogItem } from '../types';
-import { auditApi, AuditLogResponseDto } from '../api/auditApi';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { auditApi, type AuditLogResponseDto } from '../api/auditApi';
+import { workspaceApi, type MembershipResponseDto } from '../api/workspaceApi';
 import { useAuth } from '../hooks/useAuth';
+import { Button, EmptyState, Skeleton } from '../components/ui';
+import { SettingsShell } from '../components/settings/SettingsShell';
+import { formatVnd } from '../utils/format';
 
-const mapAuditToLog = (log: AuditLogResponseDto): ActivityLogItem => {
-  const createdDate = new Date(log.createdAt);
+const ACTIONS: Record<string, { label: string; icon: string }> = {
+  login: { label: 'Đăng nhập', icon: 'login' },
+  product: { label: 'Sản phẩm', icon: 'inventory_2' },
+  price: { label: 'Giá bán', icon: 'sell' },
+  permission: { label: 'Phân quyền', icon: 'admin_panel_settings' },
+  plan: { label: 'Gói dịch vụ', icon: 'workspace_premium' },
+};
+
+const ROLE_LABEL: Record<string, string> = { owner: 'Chủ tài khoản', manager: 'Quản lý', staff: 'Nhân viên' };
+
+function initials(name: string | null): string {
+  if (!name) return '22';
+  const words = name.trim().split(/\s+/);
+  return (words.length > 1 ? `${words[words.length - 2][0]}${words[words.length - 1][0]}` : words[0].slice(0, 2)).toUpperCase();
+}
+
+function dayLabel(date: Date): string {
   const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  if (date.toDateString() === today.toDateString()) return 'Hôm nay';
+  if (date.toDateString() === yesterday.toDateString()) return 'Hôm qua';
+  return date.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+}
 
-  const isToday = createdDate.toDateString() === today.toDateString();
-  const isYesterday = createdDate.toDateString() === yesterday.toDateString();
+function renderValue(key: string, value: unknown): string {
+  if (typeof value === 'number' && /price|cost|amount|gia/i.test(key)) return formatVnd(value);
+  if (typeof value === 'number') return new Intl.NumberFormat('vi-VN').format(value);
+  if (typeof value === 'boolean') return value ? 'Bật' : 'Tắt';
+  if (value === null || value === undefined || value === '') return 'Trống';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
 
-  const dateGroup = isToday ? 'today' : isYesterday ? 'yesterday' : 'older';
-  const dateLabel = createdDate.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
-
-  return {
-    id: `log-${log.id}`,
-    code: `EVT-${log.id}`,
-    dateGroup,
-    dateLabel,
-    time: createdDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-    fullTimestamp: createdDate.toLocaleString('vi-VN'),
-    user: {
-      name: log.memberName || 'Hệ thống',
-      initials: log.memberName
-        ? log.memberName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
-        : 'HT',
-      role: log.memberRole || 'system',
-    },
-    category: log.actionType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-    summaryTitle: log.description,
-    needAttention: false,
-    detailItem: log.beforeValue && log.afterValue ? {
-      field: Object.keys(log.beforeValue)[0] || 'Dữ liệu',
-      sku: '',
-      before: String(Object.values(log.beforeValue)[0] ?? ''),
-      after: String(Object.values(log.afterValue)[0] ?? ''),
-      productName: '',
-      store: '',
-      canRollback: false,
-    } : undefined,
-  };
+const Diff: React.FC<{ before: Record<string, unknown> | null; after: Record<string, unknown> | null }> = ({ before, after }) => {
+  const keys = Array.from(new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])).slice(0, 4);
+  if (keys.length === 0) return null;
+  return (
+    <ul className="mt-2.5 flex flex-col gap-1.5">
+      {keys.map((key) => (
+        <li key={key} className="flex flex-wrap items-center gap-2 text-[13px]">
+          <span className="text-brand-muted">{key}</span>
+          <span className="h-6 px-2 rounded-[7px] bg-error-container/50 text-on-error-container line-through decoration-on-error-container/40 tabular-nums flex items-center">
+            {renderValue(key, before?.[key])}
+          </span>
+          <span className="material-symbols-outlined text-[16px] text-brand-muted">arrow_forward</span>
+          <span className="h-6 px-2 rounded-[7px] bg-success-container text-success font-semibold tabular-nums flex items-center">{renderValue(key, after?.[key])}</span>
+        </li>
+      ))}
+    </ul>
+  );
 };
 
 export const SettingsActivityScreen: React.FC = () => {
-  const navigate = useNavigate();
   const { workspace } = useAuth();
-  const [logs, setLogs] = useState<ActivityLogItem[]>([]);
-  const [selectedLog, setSelectedLog] = useState<ActivityLogItem | null>(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [isRollbackModalOpen, setIsRollbackModalOpen] = useState(false);
-  const [staffFilter, setStaffFilter] = useState('all');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [logs, setLogs] = useState<AuditLogResponseDto[]>([]);
+  const [members, setMembers] = useState<MembershipResponseDto[]>([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [actionType, setActionType] = useState('');
+  const [memberId, setMemberId] = useState('');
+  const [expanded, setExpanded] = useState<number | null>(null);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => setKeyword(query.trim()), 350);
+    return () => window.clearTimeout(handle);
+  }, [query]);
 
   useEffect(() => {
     if (!workspace) return;
-    setLoading(true);
-    auditApi.getActivityLog(workspace.id, { page: 0, size: 50 })
-      .then(res => {
-        const mapped = res.data.data.items.map(mapAuditToLog);
-        setLogs(mapped);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    workspaceApi
+      .getMembers(workspace.id)
+      .then((res) => setMembers(res.data.data ?? []))
+      .catch(() => setMembers([]));
   }, [workspace]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
+  const fetchPage = useCallback(
+    async (target: number) => {
+      if (!workspace) return;
+      const res = await auditApi.getActivityLog(workspace.id, {
+        page: target,
+        size: 30,
+        keyword: keyword || undefined,
+        actionType: actionType || undefined,
+        membershipId: memberId || undefined,
+      });
+      const data = res.data.data;
+      setLogs((current) => (target === 0 ? data.items ?? [] : [...current, ...(data.items ?? [])]));
+      setPage(target);
+      setTotalPages(data.totalPages ?? 0);
+      setTotalItems(data.totalItems ?? 0);
+    },
+    [workspace, keyword, actionType, memberId],
+  );
 
-  const handleSelectLog = (log: ActivityLogItem) => {
-    setSelectedLog(log);
-    setIsDrawerOpen(true);
-  };
+  useEffect(() => {
+    setLoading(true);
+    setFailed(false);
+    fetchPage(0)
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
+  }, [fetchPage]);
 
-  const handleConfirmRollback = () => {
-    if (!selectedLog) return;
-    setIsRollbackModalOpen(false);
+  const groups = useMemo(() => {
+    const map = new Map<string, AuditLogResponseDto[]>();
+    logs.forEach((log) => {
+      const label = dayLabel(new Date(log.createdAt));
+      map.set(label, [...(map.get(label) ?? []), log]);
+    });
+    return Array.from(map.entries());
+  }, [logs]);
 
-    // Update log state to show rolled back
-    setLogs(prev =>
-      prev.map(l =>
-        l.id === selectedLog.id
-          ? {
-              ...l,
-              needAttention: false,
-              summaryTitle: `Đã khôi phục thay đổi (bởi ${selectedLog.user.name})`,
-              detailItem: l.detailItem
-                ? {
-                    ...l.detailItem,
-                    before: l.detailItem.after,
-                    after: l.detailItem.before,
-                    canRollback: false,
-                  }
-                : undefined,
-            }
-          : l
-      )
-    );
-
-    showToast('Đã khôi phục giá thành công và đồng bộ tới Shopee!');
-  };
-
-  const filteredLogs = logs.filter(log => {
-    if (staffFilter !== 'all' && log.user.name !== staffFilter) return false;
-
-    if (typeFilter === 'price' && log.category !== 'Giá') return false;
-    if (typeFilter === 'auth' && log.category !== 'Phân quyền') return false;
-    if (typeFilter === 'product' && log.category !== 'Sản phẩm') return false;
-    if (typeFilter === 'billing' && log.category !== 'Gói dịch vụ') return false;
-
-    if (searchQuery.trim() !== '') {
-      const q = searchQuery.toLowerCase();
-      const match =
-        log.summaryTitle.toLowerCase().includes(q) ||
-        log.user.name.toLowerCase().includes(q) ||
-        (log.detailItem?.sku.toLowerCase().includes(q) ?? false);
-      if (!match) return false;
-    }
-
-    return true;
-  });
-
-  const todayLogs = filteredLogs.filter(l => l.dateGroup === 'today');
-  const yesterdayLogs = filteredLogs.filter(l => l.dateGroup === 'yesterday');
+  const filtered = Boolean(keyword || actionType || memberId);
+  const selectClass =
+    'h-10 pl-3.5 pr-9 rounded-full border border-brand-line bg-white text-[14px] text-brand-ink outline-none focus:border-brand-ink focus:ring-4 focus:ring-brand-ink/10 appearance-none bg-[length:18px] bg-[right_12px_center] bg-no-repeat cursor-pointer';
+  const chevron = { backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%235F574E'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E\")" };
 
   return (
-    <div className="w-full min-h-screen bg-surface pb-16 relative">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-on-surface text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2  text-[13px] animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px] text-success">check_circle</span>
-          <span>{toastMessage}</span>
+    <SettingsShell description="Ai đã làm gì, lúc nào. Dùng khi cần kiểm tra lại một lần đổi giá, đổi quyền hay đổi gói.">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+        <label className="relative flex-1 lg:max-w-[360px]">
+          <span className="sr-only">Tìm trong nhật ký</span>
+          <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-muted text-[20px]">search</span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Tìm theo mô tả, ví dụ: giá áo thun"
+            className="w-full h-10 pl-11 pr-4 rounded-full border border-brand-line bg-white text-[14px] text-brand-ink placeholder:text-brand-muted/70 outline-none focus:border-brand-ink focus:ring-4 focus:ring-brand-ink/10"
+          />
+        </label>
+        <div className="flex gap-2.5">
+          <label className="sr-only" htmlFor="activity-type">
+            Loại thao tác
+          </label>
+          <select id="activity-type" value={actionType} onChange={(event) => setActionType(event.target.value)} className={selectClass} style={chevron}>
+            <option value="">Mọi thao tác</option>
+            {Object.entries(ACTIONS).map(([key, value]) => (
+              <option key={key} value={key}>
+                {value.label}
+              </option>
+            ))}
+          </select>
+          <label className="sr-only" htmlFor="activity-member">
+            Người thực hiện
+          </label>
+          <select id="activity-member" value={memberId} onChange={(event) => setMemberId(event.target.value)} className={selectClass} style={chevron}>
+            <option value="">Mọi người</option>
+            {members.map((member) => (
+              <option key={member.id} value={member.id}>
+                {member.userName || member.email}
+              </option>
+            ))}
+          </select>
         </div>
-      )}
-
-      {/* Sub-navigation */}
-      <div className="bg-white px-6 shadow-xs border-b border-outline-border">
-        <div className="flex items-center justify-between max-w-[1440px] mx-auto">
-          <div className="flex items-center gap-8">
-            <div className="py-4 pr-6 border-r border-outline-border flex items-center gap-2">
-              <span className="material-symbols-outlined text-[22px] text-primary">settings</span>
-              <span className="font-heading text-[16px] text-on-surface font-semibold">
-                Cài đặt hệ thống
-              </span>
-            </div>
-            <button
-              onClick={() => navigate('/settings/staff')}
-              className="py-4  text-[14px] text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[18px]">badge</span>
-              <span>Nhân viên</span>
-            </button>
-            <button
-              onClick={() => navigate('/settings/plans')}
-              className="py-4  text-[14px] text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[18px]">loyalty</span>
-              <span>Gói dịch vụ</span>
-            </button>
-            <button
-              aria-current="page"
-              className="py-4  text-[14px] text-primary font-semibold relative flex items-center gap-1.5 cursor-default"
-            >
-              <span className="material-symbols-outlined text-[18px]">history</span>
-              <span>Nhật ký hoạt động</span>
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-container rounded-full"></span>
-            </button>
-          </div>
-          <div className="flex items-center gap-2 text-on-surface-muted  text-[12px]">
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Hệ thống ghi nhận thời gian thực</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Layout Container */}
-      <div className="p-4 lg:p-6 flex flex-col lg:flex-row gap-4 lg:gap-6 items-stretch lg:items-start relative max-w-[1440px] w-full mx-auto">
-        {/* Left Activity Column */}
-        <div className="flex-1 min-w-0 space-y-4">
-          {/* Title Header */}
-          <div className="bg-white p-4 rounded-xl shadow-xs border border-outline-border flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-xl bg-surface-container-high flex items-center justify-center text-primary">
-                <span className="material-symbols-outlined text-[24px]">manage_history</span>
-              </div>
-              <div>
-                <h1 className="font-heading text-[18px] text-on-surface font-semibold tracking-tight">
-                  Nhật ký sự kiện & phân quyền
-                </h1>
-                <p className=" text-[12px] text-on-surface-variant">
-                  Lịch sử thay đổi tồn kho, cấu hình giá, nhân sự và tác vụ vận hành tự động AI.
-                </p>
-              </div>
-            </div>
-            <div className="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant  text-[12px] flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span>{logs.length} sự kiện</span>
-            </div>
-          </div>
-
-          {/* 2-Row Filter Bar */}
-          <div className="bg-white p-4 rounded-xl shadow-xs border border-outline-border space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              <div className="md:col-span-4">
-                <label className="block  text-[12px] text-on-surface-variant mb-1 font-medium">
-                  Nhân viên
-                </label>
-                <div className="relative">
-                  <select
-                    value={staffFilter}
-                    onChange={(e) => setStaffFilter(e.target.value)}
-                    className="w-full h-10 pl-9 pr-8 bg-surface-container-low text-on-surface  text-[12px] rounded-lg appearance-none focus:outline-none focus:bg-white focus:ring-1 focus:ring-primary-container transition-all cursor-pointer border border-transparent"
-                  >
-                    <option value="all">Tất cả nhân viên (3)</option>
-                    {[...new Set(logs.map(l => l.user.name))].map(name => (
-                      <option key={name} value={name}>{name}</option>
-                    ))}
-                  </select>
-                  <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[18px] text-on-surface-muted pointer-events-none">
-                    person
-                  </span>
-                  <span className="material-symbols-outlined absolute right-2.5 top-2.5 text-[18px] text-on-surface-muted pointer-events-none">
-                    arrow_drop_down
-                  </span>
-                </div>
-              </div>
-
-              <div className="md:col-span-4">
-                <label className="block  text-[12px] text-on-surface-variant mb-1 font-medium">
-                  Loại thao tác
-                </label>
-                <div className="relative">
-                  <select
-                    value={typeFilter}
-                    onChange={(e) => setTypeFilter(e.target.value)}
-                    className="w-full h-10 pl-9 pr-8 bg-surface-container-low text-on-surface  text-[12px] rounded-lg appearance-none focus:outline-none focus:bg-white focus:ring-1 focus:ring-primary-container transition-all cursor-pointer border border-transparent"
-                  >
-                    <option value="all">Tất cả thao tác</option>
-                    <option value="price">Giá</option>
-                    <option value="auth">Phân quyền</option>
-                    <option value="product">Sản phẩm</option>
-                    <option value="billing">Gói dịch vụ</option>
-                  </select>
-                  <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[18px] text-on-surface-muted pointer-events-none">
-                    tune
-                  </span>
-                  <span className="material-symbols-outlined absolute right-2.5 top-2.5 text-[18px] text-on-surface-muted pointer-events-none">
-                    arrow_drop_down
-                  </span>
-                </div>
-              </div>
-
-              <div className="md:col-span-4">
-                <label className="block  text-[12px] text-on-surface-variant mb-1 font-medium">
-                  Khoảng ngày
-                </label>
-                <div className="relative">
-                  <button
-                    className="w-full h-10 px-3 pl-9 bg-surface-container-low text-on-surface  text-[12px] rounded-lg flex items-center justify-between text-left hover:bg-surface-container-high transition-colors cursor-pointer"
-                    type="button"
-                  >
-                    <span className="truncate font-medium">01/10/2026 – 13/10/2026</span>
-                    <span className="material-symbols-outlined text-[16px] text-on-surface-muted">calendar_month</span>
-                  </button>
-                  <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[18px] text-on-surface-muted pointer-events-none">
-                    date_range
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              <div className="md:col-span-12">
-                <label className="block  text-[12px] text-on-surface-variant mb-1 font-medium">
-                  Từ khóa tìm kiếm
-                </label>
-                <div className="relative">
-                  <input
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full h-10 pl-9 pr-3 bg-surface-container-low text-on-surface  text-[12px] rounded-lg focus:outline-none focus:bg-white focus:ring-1 focus:ring-primary-container placeholder:text-outline transition-all border border-transparent"
-                    placeholder="Tìm theo nội dung, SKU, nhân viên..."
-                    type="text"
-                  />
-                  <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[18px] text-on-surface-muted pointer-events-none">
-                    search
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Timeline Logs */}
-          <div className="space-y-6">
-            {loading && (
-              <div className="flex items-center justify-center py-16">
-                <div className="w-8 h-8 border-3 border-primary-container border-t-transparent rounded-full animate-spin"></div>
-              </div>
-            )}
-
-            {!loading && filteredLogs.length === 0 && (
-              <div className="bg-white rounded-xl border border-outline-border p-12 text-center">
-                <span className="material-symbols-outlined text-[48px] text-outline-variant">event_busy</span>
-                <p className=" text-[14px] text-on-surface-muted mt-3">Không có nhật ký hoạt động nào.</p>
-              </div>
-            )}
-
-            {/* Group: Hôm nay */}
-            {!loading && todayLogs.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-3 px-1">
-                  <span className=" text-[13px] font-semibold text-on-surface uppercase tracking-wider">
-                    Hôm nay
-                  </span>
-                  <div className="h-px flex-1 bg-outline-border"></div>
-                  <span className=" text-[12px] text-on-surface-muted">
-                    {new Date().toLocaleDateString('vi-VN')} • {todayLogs.length} thao tác
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  {todayLogs.map(log => {
-                    const isSelected = selectedLog?.id === log.id && isDrawerOpen;
-
-                    return (
-                      <div
-                        key={log.id}
-                        onClick={() => handleSelectLog(log)}
-                        className={`p-4 rounded-xl shadow-xs transition-all flex items-center justify-between gap-4 cursor-pointer relative overflow-hidden border ${
-                          isSelected
-                            ? 'bg-surface-container-highest/30 border-primary-container'
-                            : 'bg-white hover:bg-surface-container-low border-outline-border'
-                        }`}
-                      >
-                        <div className="flex items-center gap-4 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-primary-container text-white flex items-center justify-center font-semibold text-[13px] shrink-0 shadow-xs">
-                            {log.user.initials}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                              <span className=" text-[13px] font-semibold text-on-surface truncate">
-                                {log.user.name}
-                              </span>
-                              <span className="text-on-surface-muted">•</span>
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-surface-container text-on-surface-variant uppercase">
-                                {log.user.role}
-                              </span>
-                              <span className="text-on-surface-muted">•</span>
-                              <span className=" text-[11px] text-primary font-medium">
-                                {log.category}
-                              </span>
-                              {log.platform && (
-                                <>
-                                  <span className="text-on-surface-muted">•</span>
-                                  <span
-                                    className="w-1.5 h-1.5 rounded-full inline-block"
-                                    style={{ backgroundColor: log.platformColor || '#EE4D2D' }}
-                                  ></span>
-                                  <span className=" text-[11px] font-medium" style={{ color: log.platformColor }}>
-                                    {log.platform}
-                                  </span>
-                                </>
-                              )}
-                              {log.storeName && (
-                                <>
-                                  <span className="text-on-surface-muted">•</span>
-                                  <span className=" text-[11px] text-on-surface-muted font-medium">
-                                    {log.storeName}
-                                  </span>
-                                </>
-                              )}
-                              {log.needAttention && (
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-container text-warning border border-warning-container flex items-center gap-1">
-                                  <span className="material-symbols-outlined text-[13px]">warning</span>
-                                  <span>Cần chú ý</span>
-                                </span>
-                              )}
-                            </div>
-
-                            <p className=" text-[14px] text-on-surface truncate">
-                              {log.summaryTitle}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-4 shrink-0">
-                          <span className=" text-[13px] text-on-surface-muted tabular-nums">
-                            {log.time}
-                          </span>
-                          <button
-                            className="px-3 py-1.5 rounded-lg bg-primary-container text-white  text-[12px] hover:bg-primary transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
-                            type="button"
-                          >
-                            <span>Chi tiết</span>
-                            <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Group: Hôm qua */}
-            {!loading && yesterdayLogs.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-3 px-1">
-                  <span className=" text-[13px] font-semibold text-on-surface uppercase tracking-wider">
-                    Hôm qua
-                  </span>
-                  <div className="h-px flex-1 bg-outline-border"></div>
-                  <span className=" text-[12px] text-on-surface-muted">
-                    {(() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toLocaleDateString('vi-VN'); })()} • {yesterdayLogs.length} thao tác
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  {yesterdayLogs.map(log => {
-                    const isSelected = selectedLog?.id === log.id && isDrawerOpen;
-
-                    return (
-                      <div
-                        key={log.id}
-                        onClick={() => handleSelectLog(log)}
-                        className={`p-4 rounded-xl shadow-xs transition-all flex items-center justify-between gap-4 cursor-pointer relative overflow-hidden border ${
-                          isSelected
-                            ? 'bg-surface-container-highest/30 border-primary-container'
-                            : 'bg-white hover:bg-surface-container-low border-outline-border'
-                        }`}
-                      >
-                        <div className="flex items-center gap-4 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-surface-container-high text-primary flex items-center justify-center font-semibold text-[13px] shrink-0">
-                            {log.user.initials}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                              <span className=" text-[13px] font-semibold text-on-surface truncate">
-                                {log.user.name}
-                              </span>
-                              <span className="text-on-surface-muted">•</span>
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-surface-container text-on-surface-variant uppercase">
-                                {log.user.role}
-                              </span>
-                              <span className="text-on-surface-muted">•</span>
-                              <span className=" text-[11px] text-primary font-medium">
-                                {log.category}
-                              </span>
-                              {log.platform && (
-                                <>
-                                  <span className="text-on-surface-muted">•</span>
-                                  <span
-                                    className="w-1.5 h-1.5 rounded-full inline-block"
-                                    style={{ backgroundColor: log.platformColor || '#EE4D2D' }}
-                                  ></span>
-                                  <span className=" text-[11px] font-medium" style={{ color: log.platformColor }}>
-                                    {log.platform}
-                                  </span>
-                                </>
-                              )}
-                              {log.storeName && (
-                                <>
-                                  <span className="text-on-surface-muted">•</span>
-                                  <span className=" text-[11px] text-on-surface-muted font-medium">
-                                    {log.storeName}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-
-                            <p className=" text-[14px] text-on-surface truncate">
-                              {log.summaryTitle}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-4 shrink-0">
-                          <span className=" text-[13px] text-on-surface-muted tabular-nums">
-                            {log.time}
-                          </span>
-                          <button
-                            className="px-3 py-1.5 rounded-lg text-primary hover:bg-surface-container-high  text-[12px] transition-colors flex items-center gap-1 cursor-pointer"
-                            type="button"
-                          >
-                            <span>Chi tiết</span>
-                            <span className="material-symbols-outlined text-[16px]">chevron_right</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Drawer: Chi tiết thay đổi dữ liệu */}
-        {isDrawerOpen && selectedLog && (
-          <div
-            className="w-[380px] shrink-0 bg-white rounded-xl shadow-md p-6 sticky top-20 transition-all flex flex-col gap-4 border border-outline-border"
-            id="detail-drawer"
+        {filtered && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setActionType('');
+              setMemberId('');
+            }}
+            className="self-start lg:self-auto h-10 px-3 text-[14px] font-semibold text-brand-accent hover:text-brand-accent-hover cursor-pointer"
           >
-            {/* Header */}
-            <div className="flex items-center justify-between pb-3 bg-surface-container-low -mx-6 -mt-6 p-6 rounded-t-xl border-b border-outline-border">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[20px] text-primary">receipt_long</span>
-                <div>
-                  <h2 className="font-heading text-[16px] text-on-surface leading-tight font-semibold">
-                    Chi tiết thao tác
-                  </h2>
-                  <span className=" text-[12px] text-on-surface-muted">
-                    Mã: {selectedLog.code}
-                  </span>
-                </div>
-              </div>
-              <button
-                className="p-1 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
-                onClick={() => setIsDrawerOpen(false)}
-                title="Đóng"
-                type="button"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
-
-            {/* User Info */}
-            <div className="bg-surface-container-low p-3 rounded-lg flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-[18px] shadow-xs shrink-0">
-                {selectedLog.user.initials}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-heading text-[15px] font-semibold text-on-surface truncate">
-                    {selectedLog.user.name}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary-container text-white">
-                    {selectedLog.user.role}
-                  </span>
-                </div>
-                <p className=" text-[12px] text-on-surface-variant truncate">
-                  Người thực hiện: {selectedLog.user.role}
-                </p>
-              </div>
-            </div>
-
-            {/* Metadata */}
-            <div className="space-y-2 bg-white py-1 text-[13px] ">
-              <div className="flex items-start justify-between py-1">
-                <span className="text-on-surface-muted flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[16px]">schedule</span>
-                  Thời gian
-                </span>
-                <span className=" text-on-surface font-medium text-right tabular-nums">
-                  {selectedLog.fullTimestamp}
-                </span>
-              </div>
-
-              {selectedLog.storeName && (
-                <div className="flex items-start justify-between py-1">
-                  <span className="text-on-surface-muted flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[16px]">storefront</span>
-                    Gian hàng
-                  </span>
-                  <div className="flex items-center gap-1.5 text-right">
-                    <span
-                      className="w-2 h-2 rounded-full inline-block"
-                      style={{ backgroundColor: selectedLog.platformColor || '#EE4D2D' }}
-                    ></span>
-                    <span className=" text-on-surface font-medium">
-                      {selectedLog.platform} • {selectedLog.storeName}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-start justify-between py-1">
-                <span className="text-on-surface-muted flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[16px]">category</span>
-                  Thao tác
-                </span>
-                <span className=" text-on-surface font-medium">
-                  {selectedLog.category === 'Giá'
-                    ? 'Cập nhật giá sản phẩm'
-                    : selectedLog.summaryTitle}
-                </span>
-              </div>
-            </div>
-
-            {/* Comparison Table: Before & After */}
-            {selectedLog.detailItem && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className=" text-[13px] font-semibold text-on-surface">
-                    So sánh thay đổi
-                  </span>
-                  {selectedLog.needAttention && (
-                    <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-warning-container text-warning">
-                      Cần chú ý
-                    </span>
-                  )}
-                </div>
-
-                <div className="bg-surface-container-low rounded-lg overflow-hidden border border-outline-border">
-                  <div className="grid grid-cols-12 bg-surface-container-high px-4 py-2  text-[12px] text-on-surface-variant font-medium">
-                    <div className="col-span-6">Trường dữ liệu</div>
-                    <div className="col-span-3 text-right">Trước</div>
-                    <div className="col-span-3 text-right">Sau</div>
-                  </div>
-                  <div className="grid grid-cols-12 px-4 py-3 items-center hover:bg-surface-container transition-colors">
-                    <div className="col-span-6">
-                      <p className=" text-[13px] font-semibold text-on-surface">
-                        {selectedLog.detailItem.field}
-                      </p>
-                      <p className=" text-[11px] text-on-surface-muted">
-                        {selectedLog.detailItem.sku}
-                      </p>
-                    </div>
-                    <div className="col-span-3 text-right">
-                      <span className=" text-[13px] text-rose-500 line-through tabular-nums">
-                        {selectedLog.detailItem.before}
-                      </span>
-                    </div>
-                    <div className="col-span-3 text-right">
-                      <span className=" text-[13px] text-emerald-600 font-bold bg-emerald-50 px-1.5 py-0.5 rounded tabular-nums">
-                        {selectedLog.detailItem.after}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Drawer Action Footer */}
-            <div className="pt-2 flex items-center gap-2 border-t border-outline-border">
-              <button
-                className="flex-1 h-10 rounded-lg border border-outline-border text-on-surface hover:bg-surface-container-low  text-[13px] font-semibold transition-colors flex items-center justify-center cursor-pointer"
-                onClick={() => setIsDrawerOpen(false)}
-                type="button"
-              >
-                Đóng
-              </button>
-
-              {selectedLog.detailItem?.canRollback && (
-                <button
-                  className="h-10 px-4 rounded-lg bg-primary-container hover:bg-primary text-white  text-[13px] font-semibold transition-colors flex items-center gap-1 shadow-xs cursor-pointer active:scale-98"
-                  onClick={() => setIsRollbackModalOpen(true)}
-                  type="button"
-                >
-                  <span className="material-symbols-outlined text-[18px]">undo</span>
-                  <span>Khôi phục giá</span>
-                </button>
-              )}
-            </div>
-          </div>
+            Xóa bộ lọc
+          </button>
         )}
+        {!loading && totalItems > 0 && <span className="lg:ml-auto text-[13px] text-brand-muted">{new Intl.NumberFormat('vi-VN').format(totalItems)} thao tác</span>}
       </div>
 
-      {/* Rollback Preview Modal Popup */}
-      {isRollbackModalOpen && selectedLog?.detailItem && (
-        <div
-          className="fixed inset-0 bg-inverse-surface/50 backdrop-blur-xs z-50 flex items-center justify-center p-4"
-          id="modal-rollback-preview"
-        >
-          <div className="bg-white rounded-xl shadow-xl border border-outline-border max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-2 border-b border-outline-border">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[20px] text-primary">preview</span>
-                <h3 className="font-heading text-[16px] text-on-surface font-semibold">
-                  Xem trước thay đổi
-                </h3>
-              </div>
-              <button
-                className="p-1 text-on-surface-muted hover:text-on-surface rounded-lg cursor-pointer"
-                onClick={() => setIsRollbackModalOpen(false)}
-                type="button"
+      {loading ? (
+        <div className="flex flex-col gap-3">
+          {[0, 1, 2, 3].map((key) => (
+            <Skeleton key={key} variant="rectangular" className="h-[76px] rounded-[18px]" />
+          ))}
+        </div>
+      ) : failed ? (
+        <div className="rounded-[22px] bg-white border border-brand-line">
+          <EmptyState icon="cloud_off" title="Chưa tải được nhật ký" description="Kiểm tra kết nối mạng rồi tải lại." action={<Button onClick={() => void fetchPage(0)}>Tải lại</Button>} />
+        </div>
+      ) : logs.length === 0 ? (
+        <div className="rounded-[22px] bg-white border border-brand-line">
+          <EmptyState
+            icon="history"
+            title={filtered ? 'Không có thao tác nào khớp bộ lọc' : 'Chưa có thao tác nào'}
+            description={filtered ? 'Thử bỏ bớt điều kiện lọc.' : 'Mỗi lần đăng nhập, đổi giá, đổi quyền hay đổi gói sẽ được ghi lại ở đây.'}
+          />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-6">
+          {groups.map(([label, items]) => (
+            <section key={label}>
+              <h2 className="text-[13px] font-semibold text-brand-muted first-letter:uppercase">{label}</h2>
+              <ol className="mt-2 rounded-[20px] bg-white border border-brand-line divide-y divide-brand-line">
+                {items.map((log) => {
+                  const action = ACTIONS[log.actionType] ?? { label: log.actionType, icon: 'bolt' };
+                  const open = expanded === log.id;
+                  const hasDiff = Boolean(log.beforeValue || log.afterValue);
+                  return (
+                    <li key={log.id}>
+                      <button
+                        type="button"
+                        onClick={() => setExpanded(open ? null : log.id)}
+                        aria-expanded={open}
+                        className="w-full flex items-start gap-3.5 px-4 sm:px-5 py-4 text-left hover:bg-brand-paper/60 cursor-pointer"
+                      >
+                        <span className="w-10 h-10 shrink-0 rounded-full bg-brand-sand text-brand-ink text-[13px] font-bold flex items-center justify-center">{initials(log.memberName)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14px] text-brand-ink">
+                            <span className="font-semibold">{log.memberName ?? 'Hệ thống 22.11'}</span>{' '}
+                            {log.memberRole && <span className="text-brand-muted">· {ROLE_LABEL[log.memberRole] ?? log.memberRole}</span>}
+                          </span>
+                          <span className="block mt-0.5 text-[14px] text-brand-ink/85">{log.description}</span>
+                          {hasDiff && <Diff before={log.beforeValue} after={log.afterValue} />}
+                          {open && (
+                            <span className="mt-2.5 block text-[12px] text-brand-muted">
+                              {new Date(log.createdAt).toLocaleString('vi-VN')}
+                              {log.ipAddress ? ` · IP ${log.ipAddress}` : ''} · Mã #{log.id}
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 flex flex-col items-end gap-1.5">
+                          <span className="text-[13px] text-brand-muted tabular-nums">{new Date(log.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
+                          <span className="hidden sm:inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-brand-paper text-[12px] font-medium text-brand-ink">
+                            <span className="material-symbols-outlined text-[15px] text-brand-muted">{action.icon}</span>
+                            {action.label}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ))}
+          {page + 1 < totalPages && (
+            <div className="flex justify-center">
+              <Button
+                variant="outline"
+                isLoading={loadingMore}
+                onClick={async () => {
+                  setLoadingMore(true);
+                  try {
+                    await fetchPage(page + 1);
+                  } finally {
+                    setLoadingMore(false);
+                  }
+                }}
               >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
+                Xem thêm
+              </Button>
             </div>
-
-            <div className="space-y-3">
-              <p className=" text-[14px] text-on-surface leading-relaxed">
-                Bạn đang chuẩn bị hoàn tác thiết lập giá cho sản phẩm{' '}
-                <span className="font-semibold text-primary">
-                  {selectedLog.detailItem.productName} ({selectedLog.detailItem.sku})
-                </span>{' '}
-                trên sàn Shopee.
-              </p>
-
-              <div className="bg-surface-container-low p-4 rounded-lg space-y-2 border border-outline-border">
-                <div className="flex items-center justify-between text-[13px] ">
-                  <span className="text-on-surface-muted">Giá hiện tại:</span>
-                  <span className=" font-semibold text-emerald-600 tabular-nums">
-                    {selectedLog.detailItem.after}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[13px] ">
-                  <span className="text-on-surface-muted">Giá sau khôi phục:</span>
-                  <span className=" font-bold text-primary text-[15px] tabular-nums">
-                    {selectedLog.detailItem.before}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[13px] ">
-                  <span className="text-on-surface-muted">Đồng bộ ngay tới:</span>
-                  <span className="font-medium text-on-surface">
-                    {selectedLog.detailItem.store}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                className="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-on-primary-container text-on-surface  text-[13px] transition-colors cursor-pointer"
-                onClick={() => setIsRollbackModalOpen(false)}
-                type="button"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                className="px-4 py-2 rounded-lg bg-primary text-white hover:bg-primary-container  text-[13px] font-semibold transition-colors flex items-center gap-1 shadow-sm cursor-pointer active:scale-98"
-                onClick={handleConfirmRollback}
-                type="button"
-              >
-                <span className="material-symbols-outlined text-[18px]">check</span>
-                <span>Xác nhận khôi phục</span>
-              </button>
-            </div>
-          </div>
+          )}
         </div>
       )}
-    </div>
+    </SettingsShell>
   );
 };

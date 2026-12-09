@@ -6,6 +6,7 @@ import { DashboardLayout } from './components/layout/DashboardLayout';
 
 import { RegisterScreen } from './screens/RegisterScreen';
 import { LoginScreen } from './screens/LoginScreen';
+import { LandingScreen } from './screens/LandingScreen';
 import { OnboardingPlanScreen } from './screens/OnboardingPlanScreen';
 import { OnboardingConnectScreen } from './screens/OnboardingConnectScreen';
 import { SettingsPlansScreen } from './screens/SettingsPlansScreen';
@@ -22,6 +23,7 @@ import { ReportScreen } from './screens/ReportScreen';
 import { PromotionScreen } from './screens/PromotionScreen';
 import { ContentCheckScreen } from './screens/ContentCheckScreen';
 import { ToastProvider } from './components/ui/Toast';
+import { SitePagesLayout } from './components/site/SitePagesLayout';
 
 export default function App() {
   return (
@@ -30,8 +32,11 @@ export default function App() {
         <ToastProvider>
         <div className="min-h-screen bg-surface text-on-surface selection:bg-primary-container selection:text-white">
           <Routes>
-            <Route path="/login" element={<LoginScreen />} />
-            <Route path="/register" element={<RegisterScreen />} />
+            <Route element={<SitePagesLayout />}>
+              <Route path="/" element={<LandingScreen />} />
+              <Route path="/login" element={<LoginScreen />} />
+              <Route path="/register" element={<RegisterScreen />} />
+            </Route>
 
             <Route element={<ProtectedRoute />}>
               <Route path="/onboarding/plan" element={<OnboardingPlanScreen />} />
@@ -54,7 +59,7 @@ export default function App() {
               </Route>
             </Route>
 
-            <Route path="*" element={<Navigate to="/login" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>
         </ToastProvider>

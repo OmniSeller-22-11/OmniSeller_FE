@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, useReducedMotion, type HTMLMotionProps } from 'motion/react';
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'accent';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends HTMLMotionProps<'button'> {
@@ -13,22 +13,18 @@ interface ButtonProps extends HTMLMotionProps<'button'> {
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    'bg-primary-container text-on-primary hover:bg-primary-hover shadow-sm',
-  secondary:
-    'bg-surface-container-high text-on-surface hover:bg-surface-container-highest',
-  outline:
-    'border border-outline-border bg-surface-container-lowest text-on-surface hover:bg-surface-container-low',
-  ghost:
-    'bg-transparent text-on-surface-variant hover:bg-surface-container-low',
-  danger:
-    'bg-error text-on-primary hover:bg-error/90 shadow-sm',
+  primary: 'bg-brand-ink text-brand-paper hover:bg-[#2E2924] shadow-[0_8px_18px_-12px_rgba(20,20,20,0.7)]',
+  accent: 'bg-brand-accent text-white hover:bg-brand-accent-hover shadow-[0_8px_18px_-12px_rgba(163,32,27,0.8)]',
+  secondary: 'bg-brand-sand text-brand-ink hover:bg-[#E3D6C2]',
+  outline: 'border border-brand-line bg-white text-brand-ink hover:border-brand-ink/40 hover:bg-brand-paper',
+  ghost: 'bg-transparent text-brand-ink hover:bg-brand-sand/70',
+  danger: 'bg-error text-white hover:bg-[#931C13] shadow-[0_8px_18px_-12px_rgba(180,35,24,0.8)]',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-[12px] gap-1.5 rounded-[var(--radius-sm)]',
-  md: 'h-10 px-4 text-[14px] gap-2 rounded-[var(--radius-md)]',
-  lg: 'h-11 px-5 text-[15px] gap-2 rounded-[var(--radius-md)]',
+  sm: 'h-9 px-3.5 text-[13px] gap-1.5',
+  md: 'h-10 px-[18px] text-[14px] gap-2',
+  lg: 'h-12 px-6 text-[15px] gap-2',
 };
 
 export const Button: React.FC<ButtonProps> = ({
@@ -40,29 +36,30 @@ export const Button: React.FC<ButtonProps> = ({
   children,
   disabled,
   className = '',
+  type = 'button',
   ...props
 }) => {
   const shouldReduceMotion = useReducedMotion();
 
   return (
     <motion.button
+      type={type}
       whileTap={!disabled && !isLoading && !shouldReduceMotion ? { scale: 0.97 } : undefined}
-      className={`
-        inline-flex items-center justify-center font-medium transition-all duration-150
-        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-container
-        disabled:opacity-50 disabled:pointer-events-none cursor-pointer
-        ${variantClasses[variant]} ${sizeClasses[size]} ${className}
-      `.trim()}
+      className={`inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-paper focus-visible:ring-brand-ink disabled:opacity-50 disabled:pointer-events-none ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       {...props}
     >
       {isLoading ? (
-        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+        <>
+          <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+          {children}
+        </>
       ) : (
         <>
-          {leftIcon && <span className="shrink-0">{leftIcon}</span>}
+          {leftIcon && <span className="shrink-0 flex items-center">{leftIcon}</span>}
           {children}
-          {rightIcon && <span className="shrink-0">{rightIcon}</span>}
+          {rightIcon && <span className="shrink-0 flex items-center">{rightIcon}</span>}
         </>
       )}
     </motion.button>

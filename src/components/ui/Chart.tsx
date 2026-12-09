@@ -250,7 +250,7 @@ const DonutChart: React.FC<DonutChartProps & { id: string }> = ({
                 y={centerLabel ? cy - 4 : cy + 2}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                className="fill-on-surface font-heading"
+                className="fill-on-surface font-heading font-bold tracking-[-0.01em]"
                 style={{ fontSize: 18, fontWeight: 700 }}
               >
                 {centerValue}
