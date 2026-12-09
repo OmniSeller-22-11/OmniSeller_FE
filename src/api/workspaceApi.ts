@@ -50,7 +50,7 @@ export const workspaceApi = {
     api.get<ApiResponse<MembershipResponseDto[]>>(`/workspaces/${workspaceId}/members`),
 
   inviteMember: (workspaceId: string, data: InviteMemberRequest) =>
-    api.post<ApiResponse<MembershipResponseDto>>(`/workspaces/${workspaceId}/members`, data),
+    api.post<ApiResponse<MembershipResponseDto>>(`/workspaces/${workspaceId}/members/invite`, data),
 
   updatePermissions: (workspaceId: string, membershipId: string, data: UpdatePermissionRequest) =>
     api.put<ApiResponse<void>>(`/workspaces/${workspaceId}/members/${membershipId}/permissions`, data),

@@ -2,7 +2,7 @@ import api from './axiosInstance';
 
 export interface AuthResponseData {
   accessToken: string;
-  user: { id: string; email: string; name: string; avatarInitials: string };
+  user: { id: string; email: string; name: string; avatarInitials: string; platformAdmin?: boolean };
   workspace: { id: string; name: string; planCode: string; planName: string };
 }
 
@@ -22,6 +22,9 @@ export const authApi = {
 
   login: (email: string, password: string) =>
     api.post<ApiResponse<AuthResponseData>>('/auth/login', { email, password }),
+
+  google: (credential: string) =>
+    api.post<ApiResponse<AuthResponseData>>('/auth/google', { credential }),
 
   refresh: () =>
     api.post<ApiResponse<AuthResponseData>>('/auth/refresh', {}, { withCredentials: true }),

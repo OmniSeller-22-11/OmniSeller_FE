@@ -1,558 +1,304 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
-import { contentApi, type ContentCheckDto } from '../api/contentApi';
-import { costProfileApi, type CostProfileDto } from '../api/costProfileApi';
-import { aiApi, type AiInteractionResponse } from '../api/aiApi';
-import { billingApi, type SubscriptionResponse } from '../api/billingApi';
-import { productApi, type ProductDto } from '../api/productApi';
+import { motion, useReducedMotion } from 'motion/react';
+import type { AiInteractionResponse, AiReminderResponse } from '../api/aiApi';
+import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
+import { useAiCopilot } from '../hooks/useAiCopilot';
+import { useReminderActions } from '../hooks/useReminderActions';
+import { PageContainer, PageHeader, SectionCard, Skeleton } from '../components/ui';
+import { ReminderList } from '../components/ai/ReminderList';
+import { VERDICT } from '../components/ai/aiVerdict';
+import { useToast } from '../components/ui/Toast';
+
+type SeverityFilter = 'all' | AiReminderResponse['severity'];
+
+const PROMPTS = [
+  'Viết 3 tiêu đề Shopee cho áo thun unisex, dưới 120 ký tự',
+  'Câu “cam kết rẻ nhất” có bị TikTok Shop gỡ không?',
+  'Gợi ý từ khóa mùa Tết cho nến thơm handmade',
+  'Phí sàn Shopee 12,5% thì nên bán giá bao nhiêu để lãi 25%?',
+];
+
+const TOOLS = [
+  { icon: 'fact_check', title: 'Kiểm tra nội dung', body: 'Soát từ cấm, độ dài tiêu đề và từ khóa theo luật từng sàn.', path: '/content-check' },
+  { icon: 'calculate', title: 'Lợi nhuận P&L', body: 'Trừ phí sàn, vận chuyển, quảng cáo để thấy mỗi đơn lãi thật bao nhiêu.', path: '/pricing' },
+  { icon: 'edit_note', title: 'Viết lại mô tả', body: 'Mở một sản phẩm, bôi đen đoạn mô tả và hỏi AI ngay tại chỗ.', path: '/products' },
+];
 
 export const AiTasksScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { workspace } = useAuth();
-  const workspaceId = workspace?.id || '';
+  const reduceMotion = useReducedMotion();
+  const { toast } = useToast();
+  const { openReminders, loaded, subscription, refreshSubscription } = useWorkspaceSignals();
+  const { dismissingId, dismiss, act } = useReminderActions();
+  const { ask, recordAction } = useAiCopilot();
+  const [filter, setFilter] = useState<SeverityFilter>('all');
+  const [question, setQuestion] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [answer, setAnswer] = useState<AiInteractionResponse | null>(null);
+  const [failure, setFailure] = useState<'quota' | 'failed' | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'content' | 'pricing' | 'assistant'>('content');
+  const counts = useMemo(
+    () => ({
+      all: openReminders.length,
+      critical: openReminders.filter((r) => r.severity === 'critical').length,
+      warning: openReminders.filter((r) => r.severity === 'warning').length,
+      info: openReminders.filter((r) => r.severity === 'info').length,
+    }),
+    [openReminders],
+  );
+  const visible = filter === 'all' ? openReminders : openReminders.filter((r) => r.severity === filter);
+  const quota = subscription?.aiQuotaMonthly ?? 0;
+  const remaining = subscription ? Math.max(0, quota - subscription.aiUsedCount) : null;
 
-  // Subscription (AI quota)
-  const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null);
+  const submit = async (preset?: string) => {
+    const text = (preset ?? question).trim();
+    if (!text || asking) return;
+    setQuestion(text);
+    setAsking(true);
+    setFailure(null);
+    setAnswer(null);
+    const outcome = await ask({ selectedText: '', userQuestion: text });
+    setAsking(false);
+    if (outcome.ok) {
+      setAnswer(outcome.interaction);
+      void refreshSubscription();
+    } else {
+      setFailure(outcome.reason);
+    }
+  };
 
-  // Tab 1: Content check
-  const [contentChecks, setContentChecks] = useState<ContentCheckDto[]>([]);
-  const [contentLoading, setContentLoading] = useState(false);
-  const [products, setProducts] = useState<ProductDto[]>([]);
-  const [selectedProductId, setSelectedProductId] = useState('');
-  const [scanLoading, setScanLoading] = useState(false);
-  const [scanError, setScanError] = useState('');
-
-  // Tab 2: Cost profiles (P&L)
-  const [costProfiles, setCostProfiles] = useState<CostProfileDto[]>([]);
-  const [costLoading, setCostLoading] = useState(false);
-
-  // Tab 3: AI Assistant
-  const [assistantQuestion, setAssistantQuestion] = useState('');
-  const [assistantAnswer, setAssistantAnswer] = useState<AiInteractionResponse | null>(null);
-  const [isAsking, setIsAsking] = useState(false);
-  const [askError, setAskError] = useState('');
-
-  // Load subscription + products on mount
-  useEffect(() => {
-    if (!workspaceId) return;
-
-    billingApi.getSubscription(workspaceId)
-      .then(res => setSubscription(res.data?.data ?? null))
-      .catch(() => {});
-
-    productApi.getProducts(workspaceId, 0, 100)
-      .then(res => {
-        const page = res.data?.data;
-        if (page?.content) setProducts(page.content);
-      })
-      .catch(() => {});
-  }, [workspaceId]);
-
-  // Load content checks when tab = content
-  const loadContentChecks = useCallback(() => {
-    if (!workspaceId) return;
-    setContentLoading(true);
-    contentApi.getByWorkspace(workspaceId)
-      .then(res => setContentChecks(res.data?.data ?? []))
-      .catch(() => setContentChecks([]))
-      .finally(() => setContentLoading(false));
-  }, [workspaceId]);
-
-  useEffect(() => {
-    if (activeTab === 'content') loadContentChecks();
-  }, [activeTab, loadContentChecks]);
-
-  // Load cost profiles when tab = pricing
-  const loadCostProfiles = useCallback(() => {
-    if (!workspaceId) return;
-    setCostLoading(true);
-    costProfileApi.getByWorkspace(workspaceId)
-      .then(res => setCostProfiles(res.data?.data ?? []))
-      .catch(() => setCostProfiles([]))
-      .finally(() => setCostLoading(false));
-  }, [workspaceId]);
-
-  useEffect(() => {
-    if (activeTab === 'pricing') loadCostProfiles();
-  }, [activeTab, loadCostProfiles]);
-
-  // Trigger content check for selected product
-  const handleTriggerCheck = async () => {
-    if (!workspaceId || !selectedProductId) return;
-    setScanLoading(true);
-    setScanError('');
+  const copySuggestion = async () => {
+    if (!answer?.aiSuggestion) return;
     try {
-      await contentApi.triggerCheck(workspaceId, selectedProductId);
-      await loadContentChecks();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể quét nội dung. Vui lòng thử lại.';
-      setScanError(msg);
-    } finally {
-      setScanLoading(false);
+      await navigator.clipboard.writeText(answer.aiSuggestion);
+      toast('success', 'Đã sao chép gợi ý.');
+      void recordAction(answer.id, 'copied');
+    } catch {
+      toast('warning', 'Trình duyệt chặn sao chép, hãy bôi đen để chép.');
     }
   };
 
-  // Ask AI
-  const handleAskAi = async () => {
-    if (!workspaceId || !assistantQuestion.trim()) return;
-    setIsAsking(true);
-    setAskError('');
-    setAssistantAnswer(null);
-    try {
-      const res = await aiApi.askAi(workspaceId, {
-        selectedText: '',
-        userQuestion: assistantQuestion.trim(),
-      });
-      setAssistantAnswer(res.data?.data ?? null);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể kết nối AI. Vui lòng thử lại.';
-      setAskError(msg);
-    } finally {
-      setIsAsking(false);
-    }
-  };
-
-  // Helpers
-  const formatVnd = (amount: number): string => {
-    if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(1).replace('.0', '')}B₫`;
-    if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1).replace('.0', '')}M₫`;
-    return new Intl.NumberFormat('vi-VN').format(amount) + '₫';
-  };
-
-  const resultLabel = (result: string) => {
-    switch (result) {
-      case 'PASS': return { text: 'Đạt', color: 'text-emerald-600 bg-emerald-50' };
-      case 'FAIL': return { text: 'Vi phạm', color: 'text-rose-600 bg-rose-50' };
-      case 'WARN': return { text: 'Cảnh báo', color: 'text-amber-600 bg-amber-50' };
-      default: return { text: result || '—', color: 'text-gray-500 bg-gray-50' };
-    }
-  };
-
-  const aiQuotaText = subscription
-    ? `Còn ${(subscription.aiQuotaMonthly - subscription.aiUsedCount)} lượt`
-    : '—';
+  const filters: Array<{ key: SeverityFilter; label: string }> = [
+    { key: 'all', label: 'Tất cả' },
+    { key: 'critical', label: 'Gấp' },
+    { key: 'warning', label: 'Nên xem' },
+    { key: 'info', label: 'Gợi ý' },
+  ];
 
   return (
-    <div className="w-full min-h-screen bg-surface pb-16">
-      <div className="px-6 py-6 flex flex-col gap-6 max-w-[1440px] w-full mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-heading text-[28px] font-bold text-on-surface tracking-tight">
-                Trung tâm Tác vụ AI (OmniSeller AI)
-              </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-white  text-[11px] font-semibold">
-                3 công cụ tự động
-              </span>
-            </div>
-            <p className=" text-[14px] text-on-surface-variant mt-0.5">
-              Tự động kiểm tra nội dung vi phạm sàn, phân tích biên lợi nhuận ròng và giải đáp thông minh
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
+    <PageContainer>
+      <PageHeader
+        title="Trợ lý AI"
+        description="Việc cần làm do AI phát hiện từ tồn kho, quảng cáo và nội dung, cùng một chỗ để hỏi nhanh bất cứ điều gì về shop."
+        actions={
+          remaining !== null && (
             <button
+              type="button"
               onClick={() => navigate('/settings/plans')}
-              className="h-10 px-4 rounded-lg bg-white border border-outline-border text-on-surface  text-[13px] font-medium hover:bg-surface-container-high transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="h-10 px-4 rounded-full border border-brand-line bg-white text-[14px] text-brand-ink hover:border-brand-ink/30 flex items-center gap-2 cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
-              <span>Hạn mức: {aiQuotaText}</span>
+              <span className="material-symbols-outlined text-[19px] text-brand-kraft">bolt</span>
+              Còn <span className="font-semibold tabular-nums">{remaining}</span> lượt tháng này
             </button>
-          </div>
-        </div>
+          )
+        }
+      />
 
-        {/* Task Hub Navigation */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {[
-            { icon: 'calculate', label: 'Lợi nhuận P&L', desc: 'Waterfall theo sàn', route: '/pricing', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-            { icon: 'campaign', label: 'Quảng cáo', desc: 'ROAS & chiến dịch', route: '/ads', color: 'text-blue-700 bg-blue-50 border-blue-200' },
-            { icon: 'loyalty', label: 'Khuyến mãi', desc: 'Voucher & giảm giá', route: '/promotions', color: 'text-amber-700 bg-amber-50 border-amber-200' },
-            { icon: 'verified', label: 'Kiểm tra nội dung', desc: 'Quét tuân thủ sàn', route: '/content-check', color: 'text-purple-700 bg-purple-50 border-purple-200' },
-            { icon: 'bar_chart', label: 'Báo cáo', desc: 'GMV, đơn, lợi nhuận', route: '/report', color: 'text-rose-700 bg-rose-50 border-rose-200' },
-          ].map(item => (
-            <button
-              key={item.route}
-              onClick={() => navigate(item.route)}
-              className={`p-3.5 rounded-xl border ${item.color} flex flex-col items-start gap-1.5 hover:shadow-md transition-all cursor-pointer text-left`}
-            >
-              <span className="material-symbols-outlined text-[22px]">{item.icon}</span>
-              <span className="font-heading text-[13px] font-bold">{item.label}</span>
-              <span className="text-[11px] opacity-70">{item.desc}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* AI Tabs */}
-        <div className="flex items-center gap-2 bg-surface-container p-1.5 rounded-xl w-fit">
-          <button
-            onClick={() => setActiveTab('content')}
-            className={`px-4 py-2 rounded-lg  text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'content'
-                ? 'bg-primary-container text-white shadow-xs'
-                : 'text-on-surface-variant hover:text-on-surface'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">verified</span>
-            <span>1. Kiểm tra nội dung tự động</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('pricing')}
-            className={`px-4 py-2 rounded-lg  text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'pricing'
-                ? 'bg-primary-container text-white shadow-xs'
-                : 'text-on-surface-variant hover:text-on-surface'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">query_stats</span>
-            <span>2. Phân tích lợi nhuận theo sản phẩm</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('assistant')}
-            className={`px-4 py-2 rounded-lg  text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'assistant'
-                ? 'bg-primary-container text-white shadow-xs'
-                : 'text-on-surface-variant hover:text-on-surface'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">chat</span>
-            <span>3. Trợ lý AI bôi đen để hỏi</span>
-          </button>
-        </div>
-
-        {/* Tab 1: Kiểm tra nội dung tự động */}
-        {activeTab === 'content' && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Trigger panel */}
-            <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs flex flex-col justify-between">
-              <div>
-                <h3 className="font-heading text-[16px] font-semibold text-on-surface mb-1">
-                  Kiểm duyệt nội dung trước khi đẩy lên sàn
-                </h3>
-                <p className=" text-[12px] text-on-surface-muted mb-4">
-                  Phát hiện từ khóa nhạy cảm, từ cấm quảng cáo, tuyên bố quá mức gây khóa shop
-                </p>
-
-                <div className="space-y-3">
-                  <label className="block text-[13px] font-medium text-on-surface ">
-                    Chọn sản phẩm để quét:
-                  </label>
-                  <select
-                    value={selectedProductId}
-                    onChange={(e) => setSelectedProductId(e.target.value)}
-                    className="w-full p-3 rounded-lg border border-outline-border  text-[13px] text-on-surface focus:outline-none focus:border-primary-container bg-white"
-                  >
-                    <option value="">— Chọn sản phẩm —</option>
-                    {products.map(p => (
-                      <option key={p.id} value={p.id}>
-                        {p.sku} — {p.name}
-                      </option>
-                    ))}
-                  </select>
-                  {scanError && (
-                    <p className="text-rose-600 text-[12px] ">{scanError}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-4 border-t border-outline-border mt-4">
-                <span className=" text-[12px] text-on-surface-muted">
-                  Hỗ trợ Shopee Mall, TikTok Shop VN & WooCommerce
-                </span>
-                <button
-                  onClick={handleTriggerCheck}
-                  disabled={!selectedProductId || scanLoading}
-                  className="px-4 py-2 rounded-lg bg-primary-container text-white  text-[13px] font-semibold hover:bg-primary transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <span className={`material-symbols-outlined text-[18px] ${scanLoading ? 'animate-spin' : ''}`}>
-                    {scanLoading ? 'refresh' : 'search_check'}
-                  </span>
-                  <span>{scanLoading ? 'Đang quét...' : 'Quét vi phạm ngay'}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Results Panel */}
-            <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs flex flex-col">
-              <div className="flex items-center justify-between pb-3 border-b border-outline-border">
-                <h3 className="font-heading text-[16px] font-semibold text-on-surface">
-                  Kết quả kiểm tra gần đây
-                </h3>
-                {contentChecks.length > 0 && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-primary-container text-[11px] font-semibold">
-                    {contentChecks.length} kết quả
-                  </span>
-                )}
-              </div>
-
-              {contentLoading ? (
-                <div className="flex-1 flex items-center justify-center py-12">
-                  <div className="w-6 h-6 border-2 border-primary-container border-t-transparent rounded-full animate-spin" />
-                </div>
-              ) : contentChecks.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
-                  <span className="material-symbols-outlined text-[40px] text-outline-variant mb-2">fact_check</span>
-                  <p className=" text-[13px] text-on-surface-muted">
-                    Chưa có kết quả kiểm tra nào. Chọn sản phẩm và bấm "Quét vi phạm ngay" để bắt đầu.
-                  </p>
-                </div>
-              ) : (
-                <div className="py-4 space-y-3 overflow-y-auto max-h-[400px]">
-                  {contentChecks.slice(0, 10).map(check => (
-                    <div
-                      key={check.id}
-                      className="p-3 rounded-lg border border-outline-border space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className=" text-[13px] font-semibold text-on-surface">
-                          Điểm: {check.score}/{check.maxScore}
-                        </span>
-                        <span className=" text-[11px] text-on-surface-muted">
-                          {new Date(check.checkedAt).toLocaleDateString('vi-VN')}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {[
-                          { label: 'Từ cấm', value: check.bannedWordsResult },
-                          { label: 'Tiêu đề', value: check.titleLengthResult },
-                          { label: 'SEO', value: check.seoKeywordsResult },
-                          { label: 'Quy tắc', value: check.listingRulesResult },
-                          { label: 'Định dạng', value: check.formattingResult },
-                        ].map(item => {
-                          const rl = resultLabel(item.value);
-                          return (
-                            <span
-                              key={item.label}
-                              className={`px-2 py-0.5 rounded text-[11px] font-medium ${rl.color}`}
-                            >
-                              {item.label}: {rl.text}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Tab 2: Phân tích lợi nhuận theo sản phẩm */}
-        {activeTab === 'pricing' && (
-          <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs space-y-6">
-            <div>
-              <h3 className="font-heading text-[18px] font-semibold text-on-surface">
-                Phân tích lợi nhuận ròng sau chi phí sàn (P&L Breakdown)
-              </h3>
-              <p className=" text-[13px] text-on-surface-muted">
-                Tự động tính phí sàn, phí vận chuyển, chi phí quảng cáo theo từng sản phẩm
-              </p>
-            </div>
-
-            {costLoading ? (
-              <div className="flex items-center justify-center py-16">
-                <div className="w-6 h-6 border-2 border-primary-container border-t-transparent rounded-full animate-spin" />
-              </div>
-            ) : costProfiles.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-center">
-                <span className="material-symbols-outlined text-[48px] text-outline-variant mb-3">calculate</span>
-                <p className=" text-[14px] text-on-surface-muted mb-1">
-                  Chưa có dữ liệu chi phí nào được thiết lập.
-                </p>
-                <p className=" text-[12px] text-outline">
-                  Vào trang chi tiết sản phẩm để cấu hình chi phí sàn, vận chuyển và quảng cáo.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {costProfiles.map(cp => (
-                    <div
-                      key={cp.id}
-                      className="p-5 rounded-xl border border-outline-border bg-surface space-y-3"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <span className="font-heading font-bold text-on-surface text-[14px] block">
-                            {cp.productName}
-                          </span>
-                          <span className=" text-[11px] text-on-surface-muted">
-                            {cp.productSku} • {cp.shopName}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="space-y-1.5  text-[13px]">
-                        <div className="flex justify-between">
-                          <span className="text-on-surface-muted">Phí sàn:</span>
-                          <span className="text-on-surface">{cp.platformFeePct}%</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-on-surface-muted">Phí vận chuyển:</span>
-                          <span className="text-on-surface">{formatVnd(cp.shippingCost)}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-on-surface-muted">Chi phí QC/đơn:</span>
-                          <span className="text-on-surface">{formatVnd(cp.adCostPerOrder)}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-on-surface-muted">Giá hòa vốn:</span>
-                          <span className="text-amber-600 font-medium">{formatVnd(cp.breakevenPrice)}</span>
-                        </div>
-                        <div className="pt-2 border-t border-outline-border flex justify-between font-bold text-[14px]">
-                          <span className="text-on-surface">Lợi nhuận ròng:</span>
-                          <span className={cp.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
-                            {formatVnd(cp.netProfit)} ({cp.netMarginPct.toFixed(1)}%)
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Summary insight */}
-                {costProfiles.length > 0 && (
-                  <div className="p-4 rounded-xl bg-surface-container-low flex items-center gap-3 border border-outline-border">
-                    <span className="material-symbols-outlined text-primary text-[24px]">insights</span>
-                    <span className=" text-[13px] text-on-surface">
-                      Biên lợi nhuận trung bình:{' '}
-                      <strong>
-                        {(costProfiles.reduce((sum, cp) => sum + cp.netMarginPct, 0) / costProfiles.length).toFixed(1)}%
-                      </strong>
-                      {' '}trên {costProfiles.length} sản phẩm đã cấu hình chi phí.
-                    </span>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Tab 3: Trợ lý AI bôi đen để hỏi */}
-        {activeTab === 'assistant' && (
-          <div className="bg-white rounded-xl border border-outline-border p-6 shadow-xs space-y-6">
-            <div>
-              <h3 className="font-heading text-[18px] font-semibold text-on-surface">
-                Trợ lý AI bôi đen để hỏi (Contextual AI Assistant)
-              </h3>
-              <p className=" text-[13px] text-on-surface-muted">
-                Đặt câu hỏi về doanh thu, chi phí, sản phẩm — AI sẽ phân tích và trả lời dựa trên dữ liệu workspace
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <label className="block text-[13px] font-medium text-on-surface ">
-                Nhập câu hỏi hoặc chọn câu hỏi mẫu:
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={assistantQuestion}
-                  onChange={(e) => setAssistantQuestion(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !isAsking) handleAskAi(); }}
-                  placeholder="Ví dụ: Sản phẩm nào có biên lợi nhuận cao nhất?"
-                  className="flex-1 px-4 py-2.5 rounded-lg border border-outline-border  text-[14px] text-on-surface focus:outline-none focus:border-primary-container"
-                />
-                <button
-                  onClick={handleAskAi}
-                  disabled={isAsking || !assistantQuestion.trim()}
-                  className="px-5 py-2.5 rounded-lg bg-primary-container text-white  text-[14px] font-semibold hover:bg-primary transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <span className={`material-symbols-outlined text-[18px] ${isAsking ? 'animate-spin' : ''}`}>
-                    {isAsking ? 'refresh' : 'send'}
-                  </span>
-                  <span>Hỏi AI</span>
-                </button>
-              </div>
-
-              {/* Sample Queries */}
-              <div className="flex items-center gap-2 pt-1 flex-wrap">
-                <span className=" text-[12px] text-on-surface-muted">Gợi ý:</span>
-                {[
-                  'So sánh phí sàn Shopee vs TikTok',
-                  'Sản phẩm nào sắp hết hàng trong 7 ngày tới?',
-                  'Doanh thu tuần này so với tuần trước',
-                ].map((q, idx) => (
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 items-start">
+        <SectionCard
+          className="xl:col-span-7"
+          title="Việc cần xử lý"
+          description={openReminders.length > 0 ? 'Làm từ trên xuống, việc gấp nằm đầu danh sách.' : undefined}
+        >
+          {openReminders.length > 0 && (
+            <div role="tablist" aria-label="Lọc theo mức độ" className="flex gap-1.5 overflow-x-auto no-scrollbar mb-2">
+              {filters.map((item) => {
+                const active = filter === item.key;
+                return (
                   <button
-                    key={idx}
+                    key={item.key}
                     type="button"
-                    onClick={() => setAssistantQuestion(q)}
-                    className="px-2.5 py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-primary  text-[11px] transition-colors cursor-pointer"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFilter(item.key)}
+                    className={`h-8 shrink-0 px-3 rounded-full text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+                      active ? 'bg-brand-ink text-brand-paper' : 'bg-brand-paper text-brand-ink hover:bg-brand-sand'
+                    }`}
                   >
-                    {q}
+                    {item.label}
+                    <span className="tabular-nums opacity-70">{counts[item.key]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!loaded ? (
+            <div className="flex flex-col gap-3">
+              {[0, 1, 2].map((key) => (
+                <Skeleton key={key} className="h-[72px] w-full rounded-[16px]" />
+              ))}
+            </div>
+          ) : openReminders.length === 0 ? (
+            <div className="flex flex-col items-center text-center py-10">
+              <span className="w-14 h-14 rounded-full bg-success text-white flex items-center justify-center">
+                <span className="material-symbols-outlined text-[28px]">done_all</span>
+              </span>
+              <p className="mt-4 font-display text-[18px] font-bold text-brand-ink">Không còn việc nào cần xử lý</p>
+              <p className="mt-1 max-w-[380px] text-[14px] text-brand-muted">
+                AI kiểm tra lại tồn kho, quảng cáo và nội dung sau mỗi lần đồng bộ. Việc mới sẽ hiện ở đây và trên chuông thông báo.
+              </p>
+            </div>
+          ) : visible.length === 0 ? (
+            <p className="py-8 text-center text-[14px] text-brand-muted">Không có việc nào ở mức này.</p>
+          ) : (
+            <ReminderList reminders={visible} dismissingId={dismissingId} onAction={act} onDismiss={dismiss} />
+          )}
+        </SectionCard>
+
+        <section aria-labelledby="ask-title" className="xl:col-span-5 relative overflow-hidden rounded-[24px] bg-brand-ink text-brand-paper p-5 sm:p-6">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(rgba(248,243,235,0.06)_1px,transparent_1px)] [background-size:22px_22px]" />
+          <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 w-72 h-72 rounded-full bg-brand-accent/30 blur-[90px]" />
+          <div className="relative">
+            <h2 id="ask-title" className="font-display text-[22px] font-bold tracking-[-0.02em]">Hỏi Trợ lý AI</h2>
+            <p className="mt-1 text-[14px] text-brand-paper/70">Viết tiêu đề, soát luật sàn, gợi ý giá. Mỗi câu hỏi dùng 1 lượt.</p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submit();
+              }}
+              className="mt-4"
+            >
+              <label htmlFor="ai-page-question" className="sr-only">
+                Câu hỏi
+              </label>
+              <div className="rounded-[18px] bg-white/[0.07] border border-white/10 focus-within:border-brand-kraft/70 transition-colors">
+                <textarea
+                  id="ai-page-question"
+                  value={question}
+                  onChange={(event) => setQuestion(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.shiftKey) {
+                      event.preventDefault();
+                      void submit();
+                    }
+                  }}
+                  rows={3}
+                  placeholder="Ví dụ: viết mô tả ngắn cho bình giữ nhiệt khắc tên làm quà Tết"
+                  className="w-full bg-transparent px-4 pt-3.5 text-[15px] leading-[23px] text-brand-paper placeholder:text-brand-paper/40 outline-none resize-none"
+                />
+                <div className="flex items-center justify-between px-3 pb-3">
+                  <span className="text-[12px] text-brand-paper/45 pl-1">Enter để gửi, Shift + Enter xuống dòng</span>
+                  <button
+                    type="submit"
+                    disabled={asking || !question.trim() || remaining === 0}
+                    className="h-10 px-4 rounded-full bg-brand-paper text-brand-ink text-[14px] font-semibold flex items-center gap-1.5 hover:bg-white disabled:opacity-40 cursor-pointer"
+                  >
+                    {asking ? <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <span className="material-symbols-outlined text-[18px]">arrow_upward</span>}
+                    {asking ? 'Đang trả lời' : 'Gửi'}
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            {!answer && !asking && !failure && (
+              <div className="mt-4 flex flex-col gap-2">
+                {PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => void submit(prompt)}
+                    disabled={remaining === 0}
+                    className="text-left px-3.5 py-2.5 rounded-[14px] border border-white/10 text-[14px] text-brand-paper/85 hover:bg-white/[0.06] hover:text-brand-paper disabled:opacity-40 cursor-pointer transition-colors"
+                  >
+                    {prompt}
                   </button>
                 ))}
               </div>
-            </div>
+            )}
 
-            {/* Answer Display */}
-            {isAsking && (
-              <div className="p-5 rounded-xl bg-surface-container-low border border-outline-border flex items-center justify-center gap-3 py-10">
-                <div className="w-5 h-5 border-2 border-primary-container border-t-transparent rounded-full animate-spin" />
-                <span className=" text-[13px] text-on-surface-muted">AI đang phân tích...</span>
+            {asking && (
+              <div className="mt-4 rounded-[18px] bg-white/[0.06] p-4 flex flex-col gap-2.5">
+                <Skeleton tone="ink" className="h-3.5 w-11/12" />
+                <Skeleton tone="ink" className="h-3.5 w-4/5" />
+                <Skeleton tone="ink" className="h-3.5 w-3/5" />
               </div>
             )}
 
-            {askError && (
-              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700  text-[13px]">
-                {askError}
+            {failure && (
+              <div className="mt-4 rounded-[18px] bg-white/[0.06] p-4">
+                <p className="text-[15px] font-semibold">{failure === 'quota' ? 'Đã dùng hết lượt AI tháng này' : 'Chưa trả lời được lúc này'}</p>
+                <p className="mt-1 text-[13px] text-brand-paper/70">
+                  {failure === 'quota' ? 'Nâng gói để hỏi tiếp ngay.' : 'Câu hỏi vẫn còn trong ô, không bị trừ lượt. Thử gửi lại sau vài giây.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => (failure === 'quota' ? navigate('/settings/plans') : void submit())}
+                  className="mt-3 h-9 px-4 rounded-full bg-brand-paper text-brand-ink text-[13px] font-semibold cursor-pointer"
+                >
+                  {failure === 'quota' ? 'Xem gói' : 'Gửi lại'}
+                </button>
               </div>
             )}
 
-            {assistantAnswer && !isAsking && (
-              <div className="p-5 rounded-xl bg-surface-container-low border border-outline-border space-y-3">
-                <div className="flex items-center gap-2 text-primary font-heading text-[14px] font-bold">
-                  <span className="material-symbols-outlined text-[20px]">psychology</span>
-                  <span>Câu trả lời từ OmniSeller AI:</span>
-                  {assistantAnswer.verdict && (
-                    <span className={`ml-auto px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                      assistantAnswer.verdict === 'ok'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : assistantAnswer.verdict === 'needs_improvement'
-                        ? 'bg-amber-100 text-amber-700'
-                        : 'bg-rose-100 text-rose-700'
-                    }`}>
-                      {assistantAnswer.verdict === 'ok' ? 'Tốt' :
-                       assistantAnswer.verdict === 'needs_improvement' ? 'Cần cải thiện' : 'Rủi ro'}
-                    </span>
-                  )}
-                </div>
-
-                {assistantAnswer.aiReason && (
-                  <p className=" text-[14px] text-on-surface leading-relaxed whitespace-pre-line">
-                    {assistantAnswer.aiReason}
-                  </p>
+            {answer && (
+              <motion.div initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-4 rounded-[18px] bg-brand-paper text-brand-ink p-4 sm:p-5">
+                {answer.verdict && (
+                  <span className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[13px] font-semibold ${VERDICT[answer.verdict].className}`}>
+                    <span className="material-symbols-outlined text-[17px]">{VERDICT[answer.verdict].icon}</span>
+                    {VERDICT[answer.verdict].label}
+                  </span>
                 )}
-
-                {assistantAnswer.aiSuggestion && (
-                  <div className="mt-2 p-3 rounded-lg bg-white border border-outline-border">
-                    <span className=" text-[12px] font-semibold text-primary block mb-1">
-                      Đề xuất:
-                    </span>
-                    <p className=" text-[13px] text-on-surface-variant whitespace-pre-line">
-                      {assistantAnswer.aiSuggestion}
-                    </p>
+                {answer.aiReason && <p className="mt-3 text-[14px] leading-[23px]">{answer.aiReason}</p>}
+                {answer.aiSuggestion && (
+                  <div className="mt-3 rounded-[14px] bg-white border border-brand-line p-3.5">
+                    <p className="text-[12px] font-semibold text-brand-muted mb-1">Gợi ý</p>
+                    <p className="text-[14px] leading-[23px] whitespace-pre-line">{answer.aiSuggestion}</p>
                   </div>
                 )}
-              </div>
-            )}
-
-            {!assistantAnswer && !isAsking && !askError && (
-              <div className="p-5 rounded-xl bg-surface-container-low border border-outline-border flex flex-col items-center justify-center py-10 text-center">
-                <span className="material-symbols-outlined text-[40px] text-outline-variant mb-2">psychology</span>
-                <p className=" text-[13px] text-on-surface-muted">
-                  Nhập câu hỏi và bấm "Hỏi AI" để nhận phân tích từ OmniSeller AI.
-                </p>
-              </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {answer.aiSuggestion && (
+                    <button type="button" onClick={copySuggestion} className="h-9 px-4 rounded-full bg-brand-ink text-brand-paper text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer">
+                      <span className="material-symbols-outlined text-[17px]">content_copy</span>
+                      Sao chép gợi ý
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnswer(null);
+                      setQuestion('');
+                    }}
+                    className="h-9 px-4 rounded-full border border-brand-line text-[13px] font-semibold text-brand-ink cursor-pointer"
+                  >
+                    Hỏi câu khác
+                  </button>
+                </div>
+              </motion.div>
             )}
           </div>
-        )}
+        </section>
       </div>
-    </div>
+
+      <section aria-labelledby="tools-title">
+        <h2 id="tools-title" className="font-display text-[18px] font-bold tracking-[-0.015em] text-brand-ink">Công cụ AI theo việc</h2>
+        <div className="mt-3 grid gap-4 md:grid-cols-3">
+          {TOOLS.map((tool) => (
+            <button
+              key={tool.path}
+              type="button"
+              onClick={() => navigate(tool.path)}
+              className="group text-left rounded-[20px] bg-white border border-brand-line p-5 hover:border-brand-ink/30 hover:shadow-[0_20px_40px_-28px_rgba(20,20,20,0.45)] transition-[border-color,box-shadow] cursor-pointer"
+            >
+              <span className="w-11 h-11 rounded-[13px] bg-brand-sand text-brand-ink flex items-center justify-center group-hover:bg-brand-ink group-hover:text-brand-kraft transition-colors">
+                <span className="material-symbols-outlined text-[22px]">{tool.icon}</span>
+              </span>
+              <span className="mt-4 block text-[16px] font-semibold text-brand-ink">{tool.title}</span>
+              <span className="mt-1 block text-[14px] leading-[22px] text-brand-muted">{tool.body}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    </PageContainer>
   );
 };

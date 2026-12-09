@@ -1,6 +1,6 @@
 import React from 'react';
 
-type BadgeVariant = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'outline';
+type BadgeVariant = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'outline' | 'ink';
 type BadgeSize = 'sm' | 'md';
 
 interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
@@ -10,26 +10,28 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  default: 'bg-surface-container-high text-on-surface-variant',
-  primary: 'bg-primary-fixed text-primary',
-  success: 'bg-success-container text-success border border-success/20',
-  warning: 'bg-warning-container text-warning border border-warning/20',
-  error: 'bg-error-container text-on-error-container border border-error/20',
-  outline: 'bg-transparent text-on-surface-variant border border-outline-border',
+  default: 'bg-brand-sand text-[#4A443D]',
+  primary: 'bg-[#F6E4E1] text-brand-accent',
+  success: 'bg-success-container text-success',
+  warning: 'bg-warning-container text-warning',
+  error: 'bg-error-container text-on-error-container',
+  outline: 'bg-white text-[#4A443D] border border-brand-line',
+  ink: 'bg-brand-ink text-brand-paper',
 };
 
 const dotColors: Record<BadgeVariant, string> = {
-  default: 'bg-on-surface-muted',
-  primary: 'bg-primary-container',
+  default: 'bg-brand-muted',
+  primary: 'bg-brand-accent',
   success: 'bg-success',
-  warning: 'bg-warning',
+  warning: 'bg-[#D08A1E]',
   error: 'bg-error',
-  outline: 'bg-on-surface-muted',
+  outline: 'bg-brand-muted',
+  ink: 'bg-brand-kraft',
 };
 
 const sizeClasses: Record<BadgeSize, string> = {
-  sm: 'px-1.5 py-0.5 text-[10px]',
-  md: 'px-2 py-0.5 text-[11px]',
+  sm: 'h-5 px-2 text-[11px]',
+  md: 'h-6 px-2.5 text-[12px]',
 };
 
 export const Badge: React.FC<BadgeProps> = ({
@@ -39,19 +41,12 @@ export const Badge: React.FC<BadgeProps> = ({
   children,
   className = '',
   ...props
-}) => {
-  return (
-    <span
-      className={`
-        inline-flex items-center gap-1 font-semibold rounded-full whitespace-nowrap
-        ${variantClasses[variant]} ${sizeClasses[size]} ${className}
-      `.trim()}
-      {...props}
-    >
-      {dot && (
-        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColors[variant]}`} />
-      )}
-      {children}
-    </span>
-  );
-};
+}) => (
+  <span
+    className={`inline-flex items-center gap-1.5 font-semibold rounded-full whitespace-nowrap ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+    {...props}
+  >
+    {dot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColors[variant]}`} />}
+    {children}
+  </span>
+);

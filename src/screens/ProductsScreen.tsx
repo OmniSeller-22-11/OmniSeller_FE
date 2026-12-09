@@ -1,192 +1,365 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { motion } from 'motion/react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
-import { AuthContext } from '../contexts/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { productApi, type ProductDto } from '../api/productApi';
+import { shopApi } from '../api/shopApi';
 import { ProductDrawer } from '../components/ProductDrawer';
 import { ImportFromStoreModal } from '../components/ImportFromStoreModal';
+import { Button, EmptyState, PageContainer, PageHeader, Skeleton } from '../components/ui';
+import { useToast } from '../components/ui/Toast';
+import { formatCount, formatVnd } from '../utils/format';
+
+type StockFilter = 'all' | 'low' | 'out' | 'paused';
+
+const STOCK: Record<string, { label: string; className: string; dot: string }> = {
+  safe: { label: 'Còn hàng', className: 'bg-success-container text-success', dot: 'bg-success' },
+  low: { label: 'Sắp hết', className: 'bg-warning-container text-warning', dot: 'bg-[#D08A1E]' },
+  out: { label: 'Hết hàng', className: 'bg-error-container text-on-error-container', dot: 'bg-error' },
+};
+
+function stockMeta(status: string) {
+  return STOCK[status] ?? STOCK.safe;
+}
+
+function margin(product: ProductDto): number | null {
+  if (product.costOfGoods === null || product.costOfGoods === undefined || product.price <= 0) return null;
+  return Math.round(((product.price - product.costOfGoods) / product.price) * 100);
+}
+
+const ProductTile: React.FC<{ product: ProductDto; size?: 'md' | 'lg' }> = ({ product, size = 'md' }) => {
+  const dimension = size === 'lg' ? 'w-14 h-14 rounded-[14px] text-[18px]' : 'w-11 h-11 rounded-[12px] text-[15px]';
+  if (product.images.length > 0) {
+    return <img src={product.images[0]} alt="" className={`${dimension} object-cover shrink-0 bg-brand-sand`} loading="lazy" />;
+  }
+  return (
+    <span className={`${dimension} shrink-0 bg-brand-sand text-brand-ink font-display font-extrabold flex items-center justify-center`}>
+      {product.name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+};
 
 export const ProductsScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { workspace } = useContext(AuthContext);
+  const reduceMotion = useReducedMotion();
+  const { workspace } = useAuth();
+  const { toast } = useToast();
   const [products, setProducts] = useState<ProductDto[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [filter, setFilter] = useState<StockFilter>('all');
   const [drawerProduct, setDrawerProduct] = useState<ProductDto | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
-  const loadProducts = () => {
+  useEffect(() => {
+    const handle = window.setTimeout(() => setSearch(query.trim()), 300);
+    return () => window.clearTimeout(handle);
+  }, [query]);
+
+  const loadProducts = useCallback(() => {
     if (!workspace) return;
     setLoading(true);
-    productApi.getProducts(workspace.id, 0, 50, search || undefined).then(res => {
-      setProducts(res.data.data.content);
-      setLoading(false);
-    }).catch(() => setLoading(false));
-  };
+    setFailed(false);
+    productApi
+      .getProducts(workspace.id, 0, 100, search || undefined)
+      .then((res) => {
+        setProducts(res.data.data.content ?? []);
+        setTotal(res.data.data.totalElements ?? 0);
+      })
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
+  }, [workspace, search]);
 
   useEffect(() => {
     loadProducts();
-  }, [workspace, search]);
+  }, [loadProducts]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
+  const counts = useMemo(
+    () => ({
+      all: products.length,
+      low: products.filter((p) => p.stockStatus === 'low').length,
+      out: products.filter((p) => p.stockStatus === 'out').length,
+      paused: products.filter((p) => p.status === 'paused').length,
+    }),
+    [products],
+  );
 
-  const fmt = (v: number) => v.toLocaleString('vi-VN') + '₫';
+  const visible = useMemo(() => {
+    if (filter === 'all') return products;
+    if (filter === 'paused') return products.filter((p) => p.status === 'paused');
+    return products.filter((p) => p.stockStatus === filter);
+  }, [products, filter]);
 
-  const stockBadge = (status: string) => {
-    if (status === 'safe') return { text: 'An toàn', color: 'text-emerald-700 bg-emerald-50' };
-    if (status === 'low') return { text: 'Sắp hết', color: 'text-amber-700 bg-amber-50' };
-    return { text: 'Hết hàng', color: 'text-red-700 bg-red-50' };
-  };
-
-  const handleOpenDrawer = (p: ProductDto) => {
-    setDrawerProduct(p);
+  const openDrawer = (product: ProductDto) => {
+    setDrawerProduct(product);
     setDrawerOpen(true);
   };
 
+  const filters: Array<{ key: StockFilter; label: string }> = [
+    { key: 'all', label: 'Tất cả' },
+    { key: 'low', label: 'Sắp hết' },
+    { key: 'out', label: 'Hết hàng' },
+    { key: 'paused', label: 'Đang tạm ẩn' },
+  ];
+
+  const hasAnyProduct = products.length > 0 || search.length > 0;
+
   return (
-    <div className="w-full min-h-screen bg-surface pb-16">
-      {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-on-surface text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2  text-[13px]">
-          <span className="material-symbols-outlined text-[18px] text-success">check_circle</span>
-          <span>{toastMessage}</span>
+    <PageContainer>
+      <ProductDrawer product={drawerProduct} isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      <ImportFromStoreModal
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImport={async (shopId) => {
+          if (!workspace) return;
+          try {
+            await shopApi.triggerSync(workspace.id, shopId);
+            setImportOpen(false);
+            toast('success', 'Đã gửi yêu cầu kéo sản phẩm. Danh sách sẽ cập nhật sau ít phút.');
+            window.setTimeout(loadProducts, 4000);
+          } catch {
+            toast('error', 'Chưa gửi được yêu cầu kéo sản phẩm. Thử lại sau ít phút.');
+          }
+        }}
+      />
+
+      <PageHeader
+        title="Sản phẩm"
+        description="Một kho chung cho Shopee, TikTok Shop và website. Sửa giá, tồn kho ở đây rồi đồng bộ ra mọi kênh."
+        actions={
+          <>
+            <Button variant="outline" onClick={() => navigate('/content-check')} leftIcon={<span className="material-symbols-outlined text-[19px]">fact_check</span>}>
+              Kiểm tra nội dung
+            </Button>
+            <Button onClick={() => setImportOpen(true)} leftIcon={<span className="material-symbols-outlined text-[19px]">download</span>}>
+              Kéo từ sàn
+            </Button>
+          </>
+        }
+      />
+
+      {(hasAnyProduct || loading) && (
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div role="tablist" aria-label="Lọc theo tồn kho" className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1">
+            {filters.map((item) => {
+              const active = filter === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(item.key)}
+                  className={`h-9 shrink-0 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+                    active ? 'bg-brand-ink text-brand-paper' : 'bg-white border border-brand-line text-brand-ink hover:border-brand-ink/30'
+                  }`}
+                >
+                  {item.label}
+                  <span className={`min-w-5 h-5 px-1.5 rounded-full text-[11px] leading-5 tabular-nums ${active ? 'bg-white/15' : 'bg-brand-sand'} ${
+                    item.key === 'out' && counts.out > 0 && !active ? 'text-brand-accent' : ''
+                  }`}>
+                    {counts[item.key]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <label className="relative w-full lg:w-[340px]">
+            <span className="sr-only">Tìm sản phẩm</span>
+            <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-muted text-[20px]">search</span>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Tìm theo tên hoặc SKU"
+              className="w-full h-10 pl-11 pr-10 rounded-full border border-brand-line bg-white text-[14px] text-brand-ink placeholder:text-brand-muted/70 outline-none focus:border-brand-ink focus:ring-4 focus:ring-brand-ink/10 transition-[border-color,box-shadow]"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Xóa từ khóa"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-brand-muted hover:bg-brand-sand cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            )}
+          </label>
         </div>
       )}
 
-      <ProductDrawer product={drawerProduct} isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
-      <ImportFromStoreModal isOpen={importOpen} onClose={() => setImportOpen(false)} onImportComplete={() => { setImportOpen(false); showToast('Đã kéo sản phẩm thành công!'); loadProducts(); }} />
-
-      <div className="px-6 py-6 flex flex-col gap-6 max-w-[1600px] w-full mx-auto">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="font-heading text-[28px] font-bold text-on-surface tracking-tight">
-              Danh mục sản phẩm đa kênh
-            </h1>
-            <p className=" text-[13px] text-on-surface-variant mt-0.5">
-              Đồng bộ giá, tồn kho và kiểm duyệt nội dung tự động với AI
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setImportOpen(true)}
-              className="h-10 px-4 rounded-lg bg-white border border-outline-border text-primary  text-[13px] font-semibold hover:bg-surface-container-low transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[18px]">cloud_download</span>
-              <span>Kéo từ sàn</span>
-            </button>
-            <button
-              onClick={() => navigate('/ai-tasks')}
-              className="h-10 px-4 rounded-lg bg-white border border-outline-border text-primary  text-[13px] font-semibold hover:bg-surface-container-low transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[18px]">auto_fix_high</span>
-              <span>Kiểm tra AI</span>
-            </button>
-          </div>
+      {loading ? (
+        <div className="rounded-[22px] bg-white border border-brand-line p-5 flex flex-col gap-4">
+          {[0, 1, 2, 3, 4].map((key) => (
+            <div key={key} className="flex items-center gap-4">
+              <Skeleton className="w-11 h-11 rounded-[12px]" />
+              <div className="flex-1 flex flex-col gap-2">
+                <Skeleton className="h-4 w-2/5" />
+                <Skeleton className="h-3 w-1/4" />
+              </div>
+              <Skeleton className="h-4 w-20" />
+            </div>
+          ))}
         </div>
-
-        {/* Search */}
-        <div className="relative w-full max-w-md">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-muted text-[18px]">search</span>
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Tìm sản phẩm theo tên..."
-            className="w-full h-10 pl-10 pr-4 rounded-lg border border-outline-border  text-[13px] bg-white focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none"
+      ) : failed ? (
+        <div className="rounded-[22px] bg-white border border-brand-line">
+          <EmptyState
+            icon="cloud_off"
+            title="Chưa tải được danh sách sản phẩm"
+            description="Máy chủ chưa phản hồi. Kiểm tra kết nối mạng rồi tải lại."
+            action={<Button onClick={loadProducts}>Tải lại</Button>}
           />
         </div>
-
-        {/* Products Table */}
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="animate-spin w-8 h-8 border-3 border-primary-container border-t-transparent rounded-full" />
-          </div>
-        ) : products.length === 0 ? (
-          <div className="bg-white rounded-xl border border-outline-border p-12 text-center shadow-sm">
-            <span className="material-symbols-outlined text-[48px] text-outline-variant mb-3 block">inventory_2</span>
-            <p className=" text-[15px] text-on-surface-muted mb-4">Chưa có sản phẩm nào</p>
-            <button
-              onClick={() => setImportOpen(true)}
-              className="h-10 px-5 rounded-lg bg-primary-container text-white  text-[13px] font-semibold hover:bg-primary transition-all shadow-sm cursor-pointer"
-            >
-              Kéo sản phẩm từ sàn
-            </button>
-          </div>
-        ) : (
-          <div className="bg-white rounded-xl shadow-sm border border-outline-border overflow-hidden flex flex-col">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-surface-container-low h-11 text-on-surface-muted  text-[12px] uppercase tracking-wider border-b border-outline-border">
-                    <th className="px-5 font-semibold">Sản phẩm & SKU</th>
-                    <th className="px-4 font-semibold text-right">Giá bán</th>
-                    <th className="px-4 font-semibold text-center">Tồn kho</th>
-                    <th className="px-4 font-semibold text-center">Trạng thái</th>
-                    <th className="px-4 font-semibold text-center w-40">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-border text-[13px] ">
-                  {products.map(p => {
-                    const sb = stockBadge(p.stockStatus);
-                    return (
-                      <motion.tr
-                        key={p.id}
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: Math.min(products.indexOf(p), 10) * 0.05, duration: 0.2 }}
-                        className="hover:bg-surface-container-low/50 transition-colors cursor-pointer"
-                        onClick={() => handleOpenDrawer(p)}
-                      >
-                        <td className="px-5 py-4">
-                          <div>
-                            <p className="font-heading text-[13px] font-semibold text-on-surface">{p.name}</p>
-                            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-on-surface-muted">
-                              <span className="font-mono bg-surface-container px-1.5 py-0.5 rounded text-primary">{p.sku}</span>
-                              {p.categoryPath && <><span>•</span><span>{p.categoryPath}</span></>}
-                            </div>
+      ) : !hasAnyProduct ? (
+        <div className="rounded-[22px] bg-white border border-brand-line">
+          <EmptyState
+            icon="inventory_2"
+            title="Kho chung đang trống"
+            description="Kéo sản phẩm từ Shopee, TikTok Shop hoặc website về đây để quản lý giá và tồn kho ở một nơi."
+            action={
+              <>
+                <Button onClick={() => setImportOpen(true)}>Kéo sản phẩm từ sàn</Button>
+                <Button variant="outline" onClick={() => navigate('/stores')}>
+                  Kết nối gian hàng
+                </Button>
+              </>
+            }
+          />
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="rounded-[22px] bg-white border border-brand-line">
+          <EmptyState
+            icon="search_off"
+            title={search ? `Không có sản phẩm khớp “${search}”` : 'Không có sản phẩm nào trong nhóm này'}
+            description={search ? 'Thử tên ngắn hơn hoặc tìm theo SKU.' : 'Chọn nhóm khác để xem sản phẩm.'}
+            action={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setQuery('');
+                  setFilter('all');
+                }}
+              >
+                Xem tất cả sản phẩm
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <>
+          <div className="hidden md:block rounded-[22px] bg-white border border-brand-line overflow-hidden shadow-[0_16px_36px_-30px_rgba(20,20,20,0.4)]">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="h-12 text-[13px] text-brand-muted border-b border-brand-line bg-brand-paper/60">
+                  <th scope="col" className="pl-5 pr-3 font-medium">Sản phẩm</th>
+                  <th scope="col" className="px-3 font-medium text-right">Giá bán</th>
+                  <th scope="col" className="px-3 font-medium text-right">Tồn kho</th>
+                  <th scope="col" className="px-3 font-medium">Tình trạng</th>
+                  <th scope="col" className="pl-3 pr-5 font-medium text-right"><span className="sr-only">Thao tác</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-brand-line">
+                {visible.map((product, index) => {
+                  const stock = stockMeta(product.stockStatus);
+                  const productMargin = margin(product);
+                  return (
+                    <motion.tr
+                      key={product.id}
+                      initial={reduceMotion ? false : { opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: Math.min(index, 12) * 0.025, duration: 0.2 }}
+                      onClick={() => openDrawer(product)}
+                      className="group hover:bg-brand-paper/70 transition-colors cursor-pointer"
+                    >
+                      <td className="pl-5 pr-3 py-3.5">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <ProductTile product={product} />
+                          <div className="min-w-0">
+                            <p className="text-[14px] font-semibold text-brand-ink truncate max-w-[440px]">{product.name}</p>
+                            <p className="mt-0.5 flex items-center gap-2 text-[12px] text-brand-muted">
+                              <span className="font-medium text-brand-ink/70">{product.sku}</span>
+                              {product.categoryPath && <span className="truncate max-w-[260px]">{product.categoryPath}</span>}
+                            </p>
                           </div>
-                        </td>
-                        <td className="px-4 py-4 text-right">
-                          <span className="font-semibold text-on-surface tabular-nums">{fmt(p.price)}</span>
-                        </td>
-                        <td className="px-4 py-4 text-center">
-                          <span className="font-semibold text-on-surface tabular-nums">{p.stock}</span>
-                        </td>
-                        <td className="px-4 py-4 text-center">
-                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${sb.color}`}>{sb.text}</span>
-                        </td>
-                        <td className="px-4 py-4 text-center" onClick={e => e.stopPropagation()}>
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              onClick={() => navigate(`/products/${p.id}/edit`)}
-                              className="px-3 py-1.5 rounded-lg border border-outline-border hover:bg-surface-container text-primary  text-[12px] font-semibold transition-colors cursor-pointer"
-                              type="button"
-                            >
-                              Sửa
-                            </button>
-                            <button
-                              onClick={() => handleOpenDrawer(p)}
-                              className="px-3 py-1.5 rounded-lg border border-outline-border hover:bg-surface-container text-on-surface-muted  text-[12px] font-semibold transition-colors cursor-pointer"
-                              type="button"
-                            >
-                              Chi tiết
-                            </button>
-                          </div>
-                        </td>
-                      </motion.tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3.5 text-right whitespace-nowrap">
+                        <p className="text-[14px] font-semibold text-brand-ink tabular-nums">{formatVnd(product.price)}</p>
+                        {productMargin !== null ? (
+                          <p className={`text-[12px] tabular-nums ${productMargin < 15 ? 'text-brand-accent' : 'text-brand-muted'}`}>Lãi gộp {productMargin}%</p>
+                        ) : product.originalPrice ? (
+                          <p className="text-[12px] text-brand-muted line-through tabular-nums">{formatVnd(product.originalPrice)}</p>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-3.5 text-right">
+                        <span className={`text-[14px] font-semibold tabular-nums ${product.stockStatus === 'out' ? 'text-brand-accent' : 'text-brand-ink'}`}>{formatCount(product.stock)}</span>
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[12px] font-semibold ${stock.className}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${stock.dot}`} />
+                            {stock.label}
+                          </span>
+                          {product.status === 'paused' && <span className="inline-flex items-center h-6 px-2.5 rounded-full text-[12px] font-semibold bg-brand-sand text-brand-muted">Tạm ẩn</span>}
+                        </div>
+                      </td>
+                      <td className="pl-3 pr-5 py-3.5 text-right" onClick={(event) => event.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/products/${product.id}/edit`)}
+                          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-brand-line text-[13px] font-semibold text-brand-ink hover:border-brand-ink/40 hover:bg-white transition-colors cursor-pointer"
+                        >
+                          <span className="material-symbols-outlined text-[17px]">edit</span>
+                          Sửa
+                        </button>
+                      </td>
+                    </motion.tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="flex items-center justify-between px-5 h-12 border-t border-brand-line text-[13px] text-brand-muted">
+              <span>
+                Đang xem {formatCount(visible.length)} trên {formatCount(total)} sản phẩm
+              </span>
+              <span className="hidden lg:inline">Bấm vào một dòng để xem chi tiết và giá theo kênh</span>
             </div>
           </div>
-        )}
-      </div>
-    </div>
+
+          <ul className="md:hidden flex flex-col gap-2.5">
+            {visible.map((product) => {
+              const stock = stockMeta(product.stockStatus);
+              return (
+                <li key={product.id}>
+                  <button
+                    type="button"
+                    onClick={() => openDrawer(product)}
+                    className="w-full flex items-center gap-3.5 rounded-[18px] bg-white border border-brand-line p-3.5 text-left cursor-pointer active:bg-brand-paper"
+                  >
+                    <ProductTile product={product} size="lg" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold text-brand-ink line-clamp-2">{product.name}</span>
+                      <span className="mt-1 flex items-center gap-2 text-[13px]">
+                        <span className="font-semibold tabular-nums text-brand-ink">{formatVnd(product.price)}</span>
+                        <span className="text-brand-muted">·</span>
+                        <span className="tabular-nums text-brand-muted">Kho {formatCount(product.stock)}</span>
+                      </span>
+                      <span className={`mt-1.5 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[12px] font-semibold ${stock.className}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${stock.dot}`} />
+                        {stock.label}
+                      </span>
+                    </span>
+                    <span className="material-symbols-outlined text-[22px] text-brand-muted">chevron_right</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </PageContainer>
   );
 };

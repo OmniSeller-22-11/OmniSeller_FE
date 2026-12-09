@@ -19,10 +19,10 @@ const ToastContext = createContext<ToastContextValue>({ toast: () => {} });
 export const useToast = () => useContext(ToastContext);
 
 const variantStyles: Record<ToastVariant, { bg: string; icon: string }> = {
-  success: { bg: 'bg-success-container text-success border-success/20', icon: 'check_circle' },
-  error: { bg: 'bg-error-container text-on-error-container border-error/20', icon: 'error' },
-  warning: { bg: 'bg-warning-container text-warning border-warning/20', icon: 'warning' },
-  info: { bg: 'bg-primary-fixed text-primary border-primary/20', icon: 'info' },
+  success: { bg: 'bg-success text-white', icon: 'check' },
+  error: { bg: 'bg-error text-white', icon: 'priority_high' },
+  warning: { bg: 'bg-[#D08A1E] text-white', icon: 'warning' },
+  info: { bg: 'bg-brand-kraft text-brand-ink', icon: 'info' },
 };
 
 const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void }> = ({
@@ -43,20 +43,22 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
   return (
     <motion.div
       layout
-      initial={shouldReduceMotion ? false : { opacity: 0, x: 40 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={shouldReduceMotion ? undefined : { opacity: 0, x: 40 }}
+      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.15 } }}
       transition={{ duration: 0.25 }}
-      className={`
-        flex items-center gap-2.5 px-4 py-3 rounded-[var(--radius-lg)] border shadow-md
-        font-body-md ${bg}
-      `.trim()}
+      role={t.variant === 'error' ? 'alert' : 'status'}
+      className="flex items-start gap-3 pl-3 pr-2 py-3 rounded-[16px] bg-brand-ink text-brand-paper shadow-[0_24px_50px_-24px_rgba(20,20,20,0.7)] text-[14px] leading-[21px]"
     >
-      <span className="material-symbols-outlined text-[20px]">{icon}</span>
-      <span className="flex-1">{t.message}</span>
+      <span className={`mt-px w-6 h-6 shrink-0 rounded-full flex items-center justify-center ${bg}`}>
+        <span className="material-symbols-outlined text-[16px]">{icon}</span>
+      </span>
+      <span className="flex-1 pt-0.5">{t.message}</span>
       <button
+        type="button"
+        aria-label="Đóng thông báo"
         onClick={() => onDismiss(t.id)}
-        className="shrink-0 opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+        className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-brand-paper/60 hover:text-brand-paper hover:bg-white/10 transition-colors cursor-pointer"
       >
         <span className="material-symbols-outlined text-[18px]">close</span>
       </button>
@@ -79,7 +81,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 w-[360px] max-w-[calc(100vw-2rem)]">
+      <div className="fixed top-[76px] right-4 z-[9999] flex flex-col gap-2 w-[380px] max-w-[calc(100vw-2rem)]" aria-live="polite">
         <AnimatePresence mode="popLayout">
           {toasts.map((t) => (
             <ToastItem key={t.id} toast={t} onDismiss={dismiss} />

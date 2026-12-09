@@ -1,483 +1,174 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { billingApi, PlanResponse, SubscriptionResponse } from '../api/billingApi';
-import { shopApi, ShopResponseDto } from '../api/shopApi';
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { billingApi, type PlanResponse } from '../api/billingApi';
+import { workspaceApi } from '../api/workspaceApi';
 import { useAuth } from '../hooks/useAuth';
+import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
+import { Button, ConfirmDialog, Skeleton } from '../components/ui';
+import { useToast } from '../components/ui/Toast';
+import { SettingsShell } from '../components/settings/SettingsShell';
+import { PlanGrid, PLAN_FEATURES, PLAN_ORDER } from '../components/settings/PlanGrid';
+import { formatCount, formatVnd } from '../utils/format';
+
+const Meter: React.FC<{ label: string; used: number; limit: number | null; unit: string; hint?: string }> = ({ label, used, limit, unit, hint }) => {
+  const reduceMotion = useReducedMotion();
+  const unlimited = limit === null || limit < 0;
+  const ratio = unlimited || !limit ? 0 : Math.min(1, used / limit);
+  const tight = ratio >= 0.8;
+  return (
+    <div className="rounded-[18px] bg-white/[0.06] border border-white/10 p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[13px] text-brand-paper/70">{label}</span>
+        <span className={`text-[15px] font-semibold tabular-nums ${tight ? 'text-[#F2A49E]' : ''}`}>
+          {formatCount(used)}
+          <span className="text-brand-paper/55">/{unlimited ? '∞' : formatCount(limit ?? 0)}</span>
+        </span>
+      </div>
+      <div className="mt-2.5 h-1.5 rounded-full bg-white/10 overflow-hidden">
+        <motion.div
+          className={`h-full rounded-full ${tight ? 'bg-brand-red' : 'bg-brand-kraft'}`}
+          initial={reduceMotion ? false : { width: 0 }}
+          animate={{ width: unlimited ? '100%' : `${Math.max(ratio * 100, 2)}%` }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          style={unlimited ? { opacity: 0.35 } : undefined}
+        />
+      </div>
+      <p className="mt-2 text-[12px] text-brand-paper/55">{hint ?? (unlimited ? `Không giới hạn ${unit}` : `Còn ${formatCount(Math.max(0, (limit ?? 0) - used))} ${unit}`)}</p>
+    </div>
+  );
+};
 
 export const SettingsPlansScreen: React.FC = () => {
-  const navigate = useNavigate();
   const { workspace } = useAuth();
+  const { toast } = useToast();
+  const { shops, subscription, refreshSubscription } = useWorkspaceSignals();
   const [plans, setPlans] = useState<PlanResponse[]>([]);
-  const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null);
+  const [memberCount, setMemberCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [shops, setShops] = useState<ShopResponseDto[]>([]);
-  const [confirmModal, setConfirmModal] = useState<{
-    isOpen: boolean;
-    targetPlan: string;
-    price: string;
-    isDowngrade?: boolean;
-  }>({
-    isOpen: false,
-    targetPlan: 'Highclass',
-    price: '1.499.000₫',
-  });
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const currentPlan = subscription?.planCode || 'premium';
+  const [target, setTarget] = useState<PlanResponse | null>(null);
 
   useEffect(() => {
     if (!workspace) return;
-    Promise.all([
-      billingApi.getAllPlans(),
-      billingApi.getSubscription(workspace.id),
-    ])
-      .then(([plansRes, subRes]) => {
-        setPlans(plansRes.data.data);
-        setSubscription(subRes.data.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    setLoading(true);
+    Promise.allSettled([
+      billingApi.getAllPlans().then((res) => setPlans([...(res.data.data ?? [])].sort((a, b) => PLAN_ORDER.indexOf(a.code) - PLAN_ORDER.indexOf(b.code)))),
+      workspaceApi.getMembers(workspace.id).then((res) => setMemberCount((res.data.data ?? []).length)),
+    ]).finally(() => setLoading(false));
   }, [workspace]);
 
-  const formatPrice = (amount: number) => amount.toLocaleString('vi-VN') + '₫';
+  const current = useMemo(() => plans.find((plan) => plan.code === subscription?.planCode) ?? null, [plans, subscription?.planCode]);
+  const currentIndex = current ? PLAN_ORDER.indexOf(current.code) : -1;
+  const renewal = subscription?.currentPeriodEnd ? new Date(subscription.currentPeriodEnd).toLocaleDateString('vi-VN') : null;
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const downgradeWarnings = (plan: PlanResponse): string[] => {
+    const warnings: string[] = [];
+    if (plan.maxShops > 0 && shops.length > plan.maxShops) warnings.push(`Bạn đang có ${shops.length} gian hàng, gói ${plan.name} chỉ cho ${plan.maxShops}.`);
+    if (plan.maxStaff > 0 && memberCount !== null && memberCount > plan.maxStaff) warnings.push(`Bạn đang có ${memberCount} tài khoản, gói ${plan.name} chỉ cho ${plan.maxStaff}.`);
+    const lost = PLAN_FEATURES.filter((feature) => current?.featureFlags.includes(feature.flag) && !plan.featureFlags.includes(feature.flag)).map((feature) => feature.label.toLowerCase());
+    if (lost.length > 0) warnings.push(`Sẽ tắt: ${lost.join(', ')}.`);
+    return warnings;
   };
 
-  const handleOpenConfirm = (targetPlan: string) => {
-    const plan = plans.find(p => p.code === targetPlan.toLowerCase());
-    const price = plan ? formatPrice(plan.priceMonthly) + '/tháng' : '';
-    const planOrder = ['standard', 'premium', 'highclass'];
-    const isDowngrade = planOrder.indexOf(targetPlan.toLowerCase()) < planOrder.indexOf(currentPlan);
-    setConfirmModal({ isOpen: true, targetPlan, price, isDowngrade });
-  };
-
-  const handleExecutePlanChange = async () => {
-    if (!workspace) return;
-    const plan = plans.find(p => p.code === confirmModal.targetPlan.toLowerCase());
-    if (!plan) return;
+  const changePlan = async () => {
+    if (!workspace || !target) return;
     try {
-      const res = await billingApi.changePlan(workspace.id, plan.id);
-      setSubscription(res.data.data);
-      setConfirmModal(prev => ({ ...prev, isOpen: false }));
-      showToast(`Đã chuyển đổi sang gói ${confirmModal.targetPlan} thành công!`);
+      await billingApi.changePlan(workspace.id, target.id);
+      await refreshSubscription();
+      toast('success', `Đã chuyển sang gói ${target.name}.`);
+      setTarget(null);
     } catch {
-      showToast('Không thể thay đổi gói. Vui lòng thử lại.');
+      toast('error', 'Chưa đổi được gói. Thử lại sau ít phút hoặc liên hệ 22.11.');
     }
   };
 
+  const isDowngrade = target ? PLAN_ORDER.indexOf(target.code) < currentIndex : false;
+
   return (
-    <div className="w-full min-h-screen bg-surface pb-16">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-on-surface text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2  text-[13px] animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px] text-success">check_circle</span>
-          <span>{toastMessage}</span>
+    <SettingsShell description="Gói đang dùng, hạn mức và các lựa chọn nâng hoặc hạ gói.">
+      {loading || !subscription ? (
+        <div className="flex flex-col gap-5">
+          <Skeleton variant="rectangular" className="h-[230px] rounded-[26px]" />
+          <div className="grid gap-4 lg:grid-cols-3">
+            {[0, 1, 2].map((key) => (
+              <Skeleton key={key} variant="rectangular" className="h-[420px] rounded-[22px]" />
+            ))}
+          </div>
         </div>
-      )}
-
-      {/* Section Header & Navigation Tabs */}
-      <div className="w-full px-6 pt-6 bg-surface">
-        <div className="max-w-[1440px] mx-auto">
-          <div className="flex flex-col gap-1 pb-4">
-            <div className="flex items-center gap-2 text-on-surface-muted  text-[12px]">
-              <span>Hệ thống</span>
-              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-              <span>Cài đặt</span>
-              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-              <span className="text-primary font-medium">Gói dịch vụ & Bản quyền</span>
-            </div>
-            <h1 className="font-heading text-[28px] text-on-surface font-bold">
-              Cài đặt hệ thống
-            </h1>
-          </div>
-
-          <nav aria-label="Cài đặt tabs" className="flex items-center gap-8 border-b border-outline-border">
-            <button
-              onClick={() => navigate('/settings/staff')}
-              className="pb-3 text-on-surface-variant hover:text-on-surface  text-[14px] transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[20px]">badge</span>
-              <span>Nhân viên</span>
-            </button>
-            <button
-              aria-current="page"
-              className="pb-3 text-primary font-semibold  text-[14px] border-b-2 border-primary -mb-px flex items-center gap-1.5 cursor-default"
-            >
-              <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                workspace_premium
-              </span>
-              <span>Gói dịch vụ</span>
-            </button>
-            <button
-              onClick={() => navigate('/settings/activity')}
-              className="pb-3 text-on-surface-variant hover:text-on-surface  text-[14px] transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[20px]">history</span>
-              <span>Nhật ký hoạt động</span>
-            </button>
-          </nav>
-        </div>
-      </div>
-
-      {/* Main Content Space */}
-      <div className="w-full px-6 py-8 space-y-8 max-w-[1440px] mx-auto">
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin" />
-          </div>
-        ) : (
-        <div className="space-y-6">
-          {/* Thẻ gói hiện tại */}
-          <div className="bg-white rounded-xl border border-outline-border p-6 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-outline-border">
-              <div className="space-y-2">
-                <div className="flex items-center gap-3">
-                  <h2 className="font-heading text-[28px] text-on-surface font-bold">
-                    Gói {subscription?.planName || currentPlan}
-                  </h2>
-                  <span className="px-2.5 py-0.5 rounded-full  text-[12px] bg-success-container text-success border border-success/20 flex items-center gap-1.5 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-success inline-block"></span>
-                    Đang sử dụng
-                  </span>
-                </div>
-                <p className=" text-[14px] text-on-surface-variant">
-                  Tự động hóa bán hàng đa kênh, báo cáo thông minh và kiểm soát tồn kho realtime.
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4 bg-surface-container-low p-4 rounded-xl">
-                <div className="space-y-0.5">
-                  <span className=" text-[12px] text-on-surface-muted block">
-                    Chu kỳ thanh toán
-                  </span>
-                  <p className=" text-[14px] font-semibold text-on-surface">
-                    {subscription?.currentPeriodEnd
-                      ? <>Hạn đến {new Date(subscription.currentPeriodEnd).toLocaleDateString('vi-VN')}</>
-                      : 'Đang tải...'}
-                  </p>
-                  <span className=" text-[11px] text-on-surface-muted block leading-tight">
-                    Tự động nhắc gia hạn trước 7 ngày
-                  </span>
-                </div>
-                <div className="h-8 w-px bg-outline-border hidden sm:block"></div>
-                <button
-                  onClick={() => {
-                    const el = document.getElementById('compare-plans-section');
-                    el?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="px-4 h-8 shrink-0 whitespace-nowrap rounded-lg border border-primary text-primary  text-[14px] hover:bg-surface-container-high transition-all font-medium cursor-pointer"
-                  type="button"
-                >
-                  Đổi gói
-                </button>
-              </div>
-            </div>
-
-            {/* 3 Progress Bars */}
-            <div className="pt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Stat 1 */}
-              <div className="bg-surface-container-low/60 p-4 rounded-xl space-y-2 border border-outline-border/60">
-                <div className="flex items-center justify-between">
-                  <span className=" text-[12px] text-on-surface-variant font-medium flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[16px]">storefront</span>
-                    Gian hàng kết nối
-                  </span>
-                  <span className=" text-[14px] font-semibold text-on-surface tabular-nums">
-                    {shops.length} / 5 <span className="text-on-surface-muted font-normal">({Math.round(shops.length / 5 * 100)}%)</span>
-                  </span>
-                </div>
-                <div className="w-full bg-surface-container-highest rounded-full h-2 overflow-hidden">
-                  <div className="bg-primary h-2 rounded-full transition-all duration-500" style={{ width: `${Math.round(shops.length / 5 * 100)}%` }}></div>
-                </div>
-                <div className="flex justify-between  text-[11px] text-on-surface-muted">
-                  <span>{shops.length > 0 ? shops.map(s => s.shopName).join(', ') : 'Chưa kết nối'}</span>
-                  <span>Còn trống {Math.max(0, 5 - shops.length)} gian</span>
-                </div>
-              </div>
-
-              {/* Stat 2 */}
-              <div className="bg-surface-container-low/60 p-4 rounded-xl space-y-2 border border-outline-border/60">
-                <div className="flex items-center justify-between">
-                  <span className=" text-[12px] text-on-surface-variant font-medium flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[16px]">group</span>
-                    Tài khoản nhân viên
-                  </span>
-                  <span className=" text-[14px] font-semibold text-on-surface tabular-nums">
-                    {(() => { const p = plans.find(p => p.code === currentPlan); return p ? `Tối đa ${p.maxStaff}` : '—'; })()}
-                  </span>
-                </div>
-                <div className="flex justify-between  text-[11px] text-on-surface-muted">
-                  <span>Vào Quản lý nhân viên để xem chi tiết</span>
-                </div>
-              </div>
-
-              {/* Stat 3 */}
-              <div className="bg-surface-container-low/60 p-4 rounded-xl space-y-2 border border-outline-border/60">
-                <div className="flex items-center justify-between">
-                  <span className=" text-[12px] text-on-surface-variant font-medium flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[16px]">psychology</span>
-                    Lượt hỏi Trợ lý AI
-                  </span>
-                  <span className=" text-[14px] font-semibold text-on-surface tabular-nums">
-                    {subscription ? `${subscription.aiUsedCount} / ${subscription.aiQuotaMonthly}` : '...'} <span className="text-on-surface-muted font-normal">({subscription ? Math.round((subscription.aiUsedCount / subscription.aiQuotaMonthly) * 100) : 0}%)</span>
-                  </span>
-                </div>
-                <div className="w-full bg-surface-container-highest rounded-full h-2 overflow-hidden">
-                  <div className="bg-primary h-2 rounded-full transition-all duration-500" style={{ width: `${subscription ? Math.round((subscription.aiUsedCount / subscription.aiQuotaMonthly) * 100) : 0}%` }}></div>
-                </div>
-                <div className="flex justify-between  text-[11px] text-on-surface-muted">
-                  <span>{subscription?.aiQuotaResetDate ? `Reset ngày ${new Date(subscription.aiQuotaResetDate).toLocaleDateString('vi-VN')}` : ''}</span>
-                  <span>{subscription ? `Còn ${subscription.aiQuotaMonthly - subscription.aiUsedCount} lượt` : ''}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bảng so sánh 3 gói chi tiết */}
-          <div className="bg-white rounded-xl border border-outline-border overflow-hidden shadow-sm" id="compare-plans-section">
-            <div className="p-6 border-b border-outline-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      ) : (
+        <>
+          <section className="relative overflow-hidden rounded-[26px] bg-brand-ink text-brand-paper p-5 sm:p-7">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(rgba(248,243,235,0.06)_1px,transparent_1px)] [background-size:22px_22px]" />
+            <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 w-80 h-80 rounded-full bg-brand-accent/30 blur-[100px]" />
+            <div className="relative flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
               <div>
-                <h3 className="font-heading text-[20px] text-on-surface font-semibold">
-                  Bảng so sánh chi tiết tính năng
-                </h3>
-                <p className=" text-[12px] text-on-surface-variant">
-                  Lựa chọn cấu hình phù hợp với quy mô doanh nghiệp bán hàng đa kênh
+                <p className="text-[14px] text-brand-paper/70">Gói đang dùng</p>
+                <h2 className="mt-1 font-display text-[clamp(30px,3.4vw,42px)] leading-none font-extrabold tracking-[-0.035em]">{subscription.planName}</h2>
+                <p className="mt-2 text-[14px] text-brand-paper/70">
+                  {formatVnd(subscription.priceMonthly)}/tháng{renewal ? ` · gia hạn ngày ${renewal}` : ''}
+                  {subscription.status !== 'active' && <span className="ml-2 font-semibold text-[#F2A49E]">Gói đã hết hạn</span>}
                 </p>
               </div>
             </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-outline-border bg-surface-container-low/40">
-                    <th className="py-4 px-6 w-2/5  text-[14px] text-on-surface-variant font-semibold">
-                      TÍNH NĂNG HỆ THỐNG
-                    </th>
-                    <th className="py-4 px-4 text-center w-1/5  text-[14px] text-on-surface">
-                      <div className="font-heading text-[16px] text-on-surface font-semibold">
-                        Standard
-                      </div>
-                      <span className=" text-[12px] text-on-surface-muted font-medium block">
-                        299.000₫/tháng
-                      </span>
-                    </th>
-                    <th className="py-4 px-4 text-center w-1/5 bg-primary/5 border-x border-t border-primary text-primary relative">
-                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
-                        Gói hiện tại
-                      </span>
-                      <div className="font-heading text-[16px] text-primary font-bold">
-                        Premium
-                      </div>
-                      <span className=" text-[12px] text-primary font-semibold block">
-                        699.000₫/tháng
-                      </span>
-                    </th>
-                    <th className="py-4 px-4 text-center w-1/5  text-[14px] text-on-surface">
-                      <div className="font-heading text-[16px] text-on-surface font-semibold">
-                        Highclass
-                      </div>
-                      <span className=" text-[12px] text-on-surface-muted font-medium block">
-                        1.499.000₫/tháng
-                      </span>
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-outline-border  text-[14px]">
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Quản lý gian hàng</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">2</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-primary bg-primary/5 border-x border-primary">5</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">10</td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Nhân viên</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">1</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-primary bg-primary/5 border-x border-primary">3</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-emerald-600">Không giới hạn</td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Lượt hỏi AI</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">50</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-primary bg-primary/5 border-x border-primary">300</td>
-                    <td className="py-3.5 px-4 text-center font-semibold text-on-surface">1.000</td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Tần suất đồng bộ</td>
-                    <td className="py-3.5 px-4 text-center text-on-surface-muted font-medium">60 phút</td>
-                    <td className="py-3.5 px-4 text-center font-bold text-primary bg-primary/5 border-x border-primary">15 phút</td>
-                    <td className="py-3.5 px-4 text-center text-on-surface font-semibold">15 phút</td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Đăng sản phẩm</td>
-                    <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-primary font-bold bg-primary/5 border-x border-primary">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Kiểm tra nội dung AI</td>
-                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
-                      <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-primary font-bold bg-primary/5 border-x border-primary">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Định giá thông minh</td>
-                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
-                      <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-primary font-bold bg-primary/5 border-x border-primary">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Báo cáo chuyên sâu</td>
-                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
-                      <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-primary font-bold bg-primary/5 border-x border-primary">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Tối ưu Quảng cáo AI</td>
-                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
-                      <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40 bg-primary/5 border-x border-primary">
-                      <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-surface-container-low/30 transition-colors">
-                    <td className="py-3.5 px-6 font-medium text-on-surface">Khuyến mãi & Flash-sale</td>
-                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40">
-                      <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-on-surface-muted/40 bg-primary/5 border-x border-primary">
-                      <span className="material-symbols-outlined text-[20px]">horizontal_rule</span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center text-emerald-600 font-bold">
-                      <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                    </td>
-                  </tr>
-                </tbody>
-
-                <tfoot>
-                  <tr className="bg-surface-container-low/30 border-t border-outline-border">
-                    <td className="py-4 px-6  text-[14px] text-on-surface-variant font-medium">
-                      Thao tác gói
-                    </td>
-                    <td className="py-4 px-4 text-center">
-                      <button
-                        onClick={() => handleOpenConfirm('Standard')}
-                        className="h-10 px-4 rounded-lg border border-outline-border text-on-surface hover:bg-surface-container-high  text-[14px] font-medium transition-colors cursor-pointer active:scale-98"
-                        type="button"
-                      >
-                        Hạ về gói này
-                      </button>
-                    </td>
-                    <td className="py-4 px-4 text-center bg-primary/5 border-x border-b border-primary">
-                      <button
-                        className="h-10 px-4 rounded-lg bg-primary/10 text-primary  text-[14px] font-bold cursor-default"
-                        disabled
-                        type="button"
-                      >
-                        Đang sử dụng
-                      </button>
-                    </td>
-                    <td className="py-4 px-4 text-center">
-                      <button
-                        onClick={() => handleOpenConfirm('Highclass')}
-                        className="h-10 px-4 rounded-lg bg-primary text-white  text-[14px] shadow-sm hover:bg-primary-container font-medium transition-colors cursor-pointer active:scale-98"
-                        type="button"
-                      >
-                        Nâng cấp Highclass
-                      </button>
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
+            <div className="relative mt-6 grid gap-3 md:grid-cols-3">
+              <Meter label="Gian hàng" used={shops.length} limit={current?.maxShops ?? null} unit="gian hàng" />
+              <Meter label="Tài khoản nhân viên" used={memberCount ?? 0} limit={current?.maxStaff ?? null} unit="tài khoản" />
+              <Meter
+                label="Lượt AI tháng này"
+                used={subscription.aiUsedCount}
+                limit={subscription.aiQuotaMonthly}
+                unit="lượt"
+                hint={subscription.aiQuotaResetDate ? `Làm mới ngày ${new Date(subscription.aiQuotaResetDate).toLocaleDateString('vi-VN')}` : undefined}
+              />
             </div>
-          </div>
-        </div>
-        )}
-      </div>
+          </section>
 
-      {/* Confirmation Modal */}
-      {confirmModal.isOpen && (
-        <div className="fixed inset-0 bg-inverse-surface/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-2 border-b border-outline-border">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary">
-                  {confirmModal.isDowngrade ? 'published_with_changes' : 'upgrade'}
-                </span>
-                <h3 className="font-heading font-bold text-[18px] text-on-surface">
-                  Xác nhận chuyển sang gói {confirmModal.targetPlan}
-                </h3>
-              </div>
-              <button
-                onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-                className="text-on-surface-muted hover:text-on-surface p-1"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
-
-            <p className=" text-[14px] text-on-surface-variant leading-relaxed">
-              {confirmModal.isDowngrade ? (
-                <span>
-                  Bạn đang chuẩn bị hạ gói từ <strong>{currentPlan}</strong> về <strong>Standard</strong> ({confirmModal.price}). Số gian hàng tối đa sẽ giảm từ 5 xuống 2, tính năng kiểm tra AI và định giá tự động sẽ bị khóa tạm thời.
-                </span>
-              ) : (
-                <span>
-                  Bạn sẽ được nâng cấp lên gói <strong>Highclass</strong> ({confirmModal.price}) với 10 gian hàng, không giới hạn tài khoản nhân viên và mở khóa tối ưu Quảng cáo AI.
-                </span>
-              )}
-            </p>
-
-            <div className="flex items-center justify-end gap-3 pt-3">
-              <button
-                type="button"
-                onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
-                className="px-4 py-2 rounded-lg bg-surface-container-low text-on-surface-variant  text-[13px] font-medium"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                onClick={handleExecutePlanChange}
-                className="px-4 py-2 rounded-lg bg-primary-container text-white  text-[13px] font-semibold hover:bg-primary transition-colors"
-              >
-                Xác nhận thay đổi
-              </button>
-            </div>
-          </div>
-        </div>
+          <section aria-labelledby="plans-title">
+            <h2 id="plans-title" className="font-display text-[20px] font-bold tracking-[-0.02em] text-brand-ink">So sánh các gói</h2>
+            <p className="mt-1 text-[14px] text-brand-muted">Đổi gói có hiệu lực ngay. Phần chênh lệch được tính theo số ngày còn lại của kỳ.</p>
+            <PlanGrid
+              className="mt-4"
+              plans={plans}
+              currentCode={subscription.planCode}
+              renderAction={(plan, isCurrent, upgrade) =>
+                isCurrent ? (
+                  <Button variant="secondary" className="w-full" disabled>
+                    Gói hiện tại
+                  </Button>
+                ) : (
+                  <Button variant={upgrade ? 'primary' : 'outline'} className="w-full" onClick={() => setTarget(plan)}>
+                    {upgrade ? `Nâng lên ${plan.name}` : `Chuyển về ${plan.name}`}
+                  </Button>
+                )
+              }
+            />
+          </section>
+        </>
       )}
-    </div>
+
+      <ConfirmDialog
+        open={target !== null}
+        onClose={() => setTarget(null)}
+        title={target ? (isDowngrade ? `Chuyển về gói ${target.name}?` : `Nâng lên gói ${target.name}?`) : ''}
+        confirmLabel={isDowngrade ? 'Chuyển gói' : 'Nâng gói'}
+        tone={isDowngrade ? 'danger' : 'default'}
+        description={
+          target && (
+            <div className="flex flex-col gap-2">
+              <p>
+                Giá mới <span className="font-semibold text-brand-ink">{formatVnd(target.priceMonthly)}/tháng</span>, áp dụng ngay sau khi xác nhận.
+              </p>
+              {isDowngrade &&
+                downgradeWarnings(target).map((warning) => (
+                  <p key={warning} className="flex gap-2 text-brand-ink">
+                    <span className="material-symbols-outlined text-[18px] text-warning">warning</span>
+                    {warning}
+                  </p>
+                ))}
+            </div>
+          )
+        }
+        onConfirm={changePlan}
+      />
+    </SettingsShell>
   );
 };

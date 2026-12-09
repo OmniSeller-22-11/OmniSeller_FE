@@ -1,936 +1,438 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { motion } from 'motion/react';
-import { useNavigate } from 'react-router-dom';
-import { StaffMember } from '../types';
-import { workspaceApi, MembershipResponseDto } from '../api/workspaceApi';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { workspaceApi, type MembershipResponseDto, type PermissionSetDto } from '../api/workspaceApi';
+import { billingApi, type PlanResponse } from '../api/billingApi';
 import { useAuth } from '../hooks/useAuth';
+import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
+import { Button, ConfirmDialog, EmptyState, Field, Modal, Skeleton, fieldClass } from '../components/ui';
+import { useToast } from '../components/ui/Toast';
+import { SettingsShell } from '../components/settings/SettingsShell';
+import { ChannelMark } from '../components/shared/ChannelMark';
+import { formatRelativeTime } from '../utils/format';
 
-const mapMemberToStaff = (m: MembershipResponseDto): StaffMember => ({
-  id: m.id,
-  name: m.userName,
-  email: m.email,
-  role: m.role.toLowerCase() as StaffMember['role'],
-  roleLabel: m.role === 'OWNER' ? 'Chủ sở hữu' : m.role === 'MANAGER' ? 'Quản lý' : 'Nhân viên',
-  initials: m.avatarInitials,
-  isOwner: m.role === 'OWNER',
-  storeAccessText: m.shopAccess.map(s => s.shopName).join(', ') || 'Chưa phân quyền',
-  storeTags: m.shopAccess.map(s => ({
-    label: `${s.channel === 'shopee' ? 'Shopee' : s.channel === 'tiktok' ? 'TikTok' : 'Website'} • ${s.shopName}`,
-    icon: 'storefront',
-    color: s.channel === 'shopee' ? 'bg-orange-50 text-orange-700' : s.channel === 'tiktok' ? 'bg-stone-100 text-stone-700' : 'bg-amber-50 text-amber-700',
-  })),
-  status: m.status === 'ACTIVE' ? 'active' : 'pending',
-  statusLabel: m.status === 'ACTIVE' ? 'Đang hoạt động' : 'Chờ chấp nhận lời mời',
-  statusSubtext: m.status === 'PENDING' ? 'Tự hết hạn sau 7 ngày' : undefined,
-  lastActive: m.lastActiveAt ? new Date(m.lastActiveAt).toLocaleString('vi-VN') : '—',
-  permissions: {
-    products: m.permissions.products,
-    stores: m.permissions.stores,
-    aiTasks: m.permissions.aiTasks,
-    settings: m.permissions.settings,
+type ModuleKey = keyof PermissionSetDto;
+
+const MODULES: Array<{ key: ModuleKey; api: string; label: string; view: string; edit: string }> = [
+  { key: 'products', api: 'product', label: 'Sản phẩm', view: 'Xem danh sách, giá, tồn kho', edit: 'Sửa giá, tồn kho, mô tả' },
+  { key: 'stores', api: 'shop', label: 'Gian hàng', view: 'Xem trạng thái đồng bộ', edit: 'Kết nối, đồng bộ, ngắt kết nối' },
+  { key: 'aiTasks', api: 'task_ai', label: 'Trợ lý AI', view: 'Xem việc AI nhắc', edit: 'Hỏi AI, dùng lượt của workspace' },
+  { key: 'settings', api: 'settings', label: 'Cài đặt', view: 'Xem gói và nhân viên', edit: 'Đổi gói, mời và phân quyền' },
+];
+
+const ROLE: Record<string, { label: string; className: string }> = {
+  owner: { label: 'Chủ tài khoản', className: 'bg-brand-ink text-brand-paper' },
+  manager: { label: 'Quản lý', className: 'bg-brand-sand text-brand-ink' },
+  staff: { label: 'Nhân viên', className: 'bg-white border border-brand-line text-brand-ink' },
+};
+
+const PRESETS: Record<'manager' | 'staff', PermissionSetDto> = {
+  manager: {
+    products: { view: true, edit: true },
+    stores: { view: true, edit: true },
+    aiTasks: { view: true, edit: true },
+    settings: { view: true, edit: false },
   },
-});
+  staff: {
+    products: { view: true, edit: true },
+    stores: { view: true, edit: false },
+    aiTasks: { view: true, edit: false },
+    settings: { view: false, edit: false },
+  },
+};
+
+const Toggle: React.FC<{ checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }> = ({ checked, onChange, label, disabled }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    disabled={disabled}
+    onClick={() => onChange(!checked)}
+    className={`relative w-11 h-6 shrink-0 rounded-full transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${checked ? 'bg-brand-ink' : 'bg-brand-line'}`}
+  >
+    <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5' : ''}`} />
+  </button>
+);
 
 export const SettingsStaffScreen: React.FC = () => {
-  const navigate = useNavigate();
-  const { workspace } = useAuth();
-  const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const reduceMotion = useReducedMotion();
+  const { workspace, user } = useAuth();
+  const { toast } = useToast();
+  const { shops, subscription } = useWorkspaceSignals();
+  const [members, setMembers] = useState<MembershipResponseDto[]>([]);
+  const [plans, setPlans] = useState<PlanResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  // Invite modal state
+  const [editing, setEditing] = useState<MembershipResponseDto | null>(null);
+  const [draft, setDraft] = useState<PermissionSetDto | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<MembershipResponseDto | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<'manager' | 'staff'>('manager');
-  const [inviteStores, setInviteStores] = useState({
-    shopee: true,
-    tiktok: true,
-    website: false,
-  });
+  const [inviteRole, setInviteRole] = useState<'manager' | 'staff'>('staff');
+  const [inviteShops, setInviteShops] = useState<string[]>([]);
+  const [inviteSubmitted, setInviteSubmitted] = useState(false);
+  const [inviting, setInviting] = useState(false);
 
-  const fetchMembers = useCallback(() => {
+  const load = useCallback(() => {
     if (!workspace) return;
-    workspaceApi.getMembers(workspace.id)
-      .then(res => {
-        const mapped = res.data.data.map(mapMemberToStaff);
-        setStaffList(mapped);
-        if (!selectedStaff && mapped.length > 1) {
-          setSelectedStaff(mapped[1]);
-          setIsDrawerOpen(true);
-        }
-      })
-      .catch(() => {})
+    setLoading(true);
+    workspaceApi
+      .getMembers(workspace.id)
+      .then((res) => setMembers(res.data.data ?? []))
+      .catch(() => toast('error', 'Chưa tải được danh sách nhân viên.'))
       .finally(() => setLoading(false));
-  }, [workspace]);
+  }, [workspace, toast]);
 
-  useEffect(() => { fetchMembers(); }, [fetchMembers]);
+  useEffect(() => {
+    load();
+    billingApi
+      .getAllPlans()
+      .then((res) => setPlans(res.data.data ?? []))
+      .catch(() => setPlans([]));
+  }, [load]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+  const plan = plans.find((item) => item.code === subscription?.planCode) ?? null;
+  const seatLimit = plan && plan.maxStaff > 0 ? plan.maxStaff : null;
+  const seatsFull = seatLimit !== null && members.length >= seatLimit;
+  const isOwner = members.some((member) => member.role === 'owner' && member.email.toLowerCase() === (user?.email ?? '').toLowerCase());
+  const sorted = useMemo(() => [...members].sort((a, b) => (a.role === 'owner' ? -1 : b.role === 'owner' ? 1 : a.userName.localeCompare(b.userName, 'vi'))), [members]);
+
+  const openEditor = (member: MembershipResponseDto) => {
+    setEditing(member);
+    setDraft(JSON.parse(JSON.stringify(member.permissions)) as PermissionSetDto);
   };
 
-  const handleOpenDrawer = (staff: StaffMember) => {
-    setSelectedStaff(staff);
-    setIsDrawerOpen(true);
+  const setPermission = (key: ModuleKey, field: 'view' | 'edit', value: boolean) => {
+    setDraft((current) => {
+      if (!current) return current;
+      const next = { ...current, [key]: { ...current[key], [field]: value } };
+      if (field === 'edit' && value) next[key].view = true;
+      if (field === 'view' && !value) next[key].edit = false;
+      return next;
+    });
   };
 
-  const handleSavePermissions = async () => {
-    if (!selectedStaff || !workspace) return;
+  const savePermissions = async () => {
+    if (!workspace || !editing || !draft) return;
+    setSaving(true);
     try {
-      await workspaceApi.updatePermissions(workspace.id, selectedStaff.id, {
-        permissions: Object.entries(selectedStaff.permissions).map(([module, perm]) => ({
-          module,
-          canView: perm.view,
-          canEdit: perm.edit,
-        })),
+      await workspaceApi.updatePermissions(workspace.id, editing.id, {
+        permissions: MODULES.map((module) => ({ module: module.api, canView: draft[module.key].view, canEdit: draft[module.key].edit })),
       });
-      showToast(`Đã lưu ma trận phân quyền cho ${selectedStaff.name}!`);
-      setIsDrawerOpen(false);
-      fetchMembers();
+      toast('success', `Đã lưu quyền cho ${editing.userName}.`);
+      setEditing(null);
+      load();
     } catch {
-      showToast('Không thể lưu phân quyền. Vui lòng thử lại.');
+      toast('error', 'Chưa lưu được quyền. Thử lại sau ít phút.');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleResendInvite = (name: string) => {
-    showToast(`Đã gửi lại email kích hoạt tài khoản tới ${name}!`);
-  };
+  const emailError = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail.trim())
+    ? 'Nhập email hợp lệ, ví dụ: ten@gmail.com'
+    : members.some((member) => member.email.toLowerCase() === inviteEmail.trim().toLowerCase())
+      ? 'Email này đã có trong workspace.'
+      : null;
 
-  const handleSubmitInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!workspace) return;
-    const shopIds: string[] = [];
+  const submitInvite = async () => {
+    setInviteSubmitted(true);
+    if (emailError || !workspace) return;
+    setInviting(true);
     try {
-      await workspaceApi.inviteMember(workspace.id, {
-        email: inviteEmail,
-        role: inviteRole.toUpperCase(),
-        shopIds,
-      });
-      setIsInviteModalOpen(false);
-      showToast(`Đã gửi lời mời thành công tới ${inviteEmail}!`);
-      setInviteEmail('');
-      fetchMembers();
+      await workspaceApi.inviteMember(workspace.id, { email: inviteEmail.trim(), role: inviteRole, shopIds: inviteShops });
+      toast('success', `Đã gửi lời mời tới ${inviteEmail.trim()}. Lời mời hết hạn sau 7 ngày.`);
+      setInviteOpen(false);
+      load();
     } catch {
-      showToast('Không thể gửi lời mời. Vui lòng thử lại.');
+      toast('error', 'Chưa gửi được lời mời. Kiểm tra số chỗ trong gói hoặc thử lại.');
+    } finally {
+      setInviting(false);
     }
   };
 
-  const filteredStaff = staffList.filter(
-    s =>
-      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const removeMember = async () => {
+    if (!workspace || !removeTarget) return;
+    try {
+      await workspaceApi.removeMember(workspace.id, removeTarget.id);
+      toast('success', `Đã gỡ ${removeTarget.userName} khỏi workspace.`);
+      setRemoveTarget(null);
+      setEditing(null);
+      load();
+    } catch {
+      toast('error', 'Chưa gỡ được nhân viên. Thử lại sau ít phút.');
+    }
+  };
 
   return (
-    <div className="w-full min-h-screen bg-surface pb-16 relative">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-on-surface text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2  text-[13px] animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px] text-success">check_circle</span>
-          <span>{toastMessage}</span>
-        </div>
+    <SettingsShell
+      description="Mời người cùng bán và chọn mỗi người được xem, được sửa phần nào."
+      actions={
+        isOwner && (
+          <Button
+            onClick={() => {
+              setInviteEmail('');
+              setInviteRole('staff');
+              setInviteShops(shops.map((shop) => shop.id));
+              setInviteSubmitted(false);
+              setInviteOpen(true);
+            }}
+            leftIcon={<span className="material-symbols-outlined text-[19px]">person_add</span>}
+          >
+            Mời nhân viên
+          </Button>
+        )
+      }
+    >
+      {seatLimit !== null && !loading && (
+        <p className="text-[14px] text-brand-muted">
+          Đang dùng <span className="font-semibold text-brand-ink tabular-nums">{members.length}/{seatLimit}</span> tài khoản của gói {plan?.name}.
+          {seatsFull && ' Nâng gói để mời thêm người.'}
+        </p>
       )}
 
-      {/* Main Container - adds right padding when drawer is open */}
-      <div
-        className="px-6 py-4 flex flex-col gap-6 max-w-[1600px] mx-auto w-full transition-all duration-300"
-        style={{ paddingRight: isDrawerOpen ? '400px' : '24px' }}
-      >
-        {/* Breadcrumb & Navigation Sub-Tabs */}
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-1 text-on-surface-muted  text-[12px]">
-            <span>Cài đặt hệ thống</span>
-            <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-            <span className="text-on-surface font-semibold">Tổ chức & Phân quyền</span>
-          </div>
-
-          <div className="flex items-center justify-between border-b border-outline-border pt-1">
-            <nav className="flex items-center gap-8">
-              <button
-                className="relative pb-3 font-heading text-[16px] text-primary flex items-center gap-1 font-semibold focus:outline-none cursor-default"
-                type="button"
-              >
-                <span className="material-symbols-outlined text-[20px]">group</span>
-                <span>Nhân viên</span>
-                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-surface-container-high text-primary  text-[11px] font-semibold ml-1">
-                  {staffList.length}
-                </span>
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-container rounded-full"></div>
-              </button>
-
-              <button
-                onClick={() => navigate('/settings/plans')}
-                className="relative pb-3 font-heading text-[16px] text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1 focus:outline-none cursor-pointer"
-                type="button"
-              >
-                <span className="material-symbols-outlined text-[20px]">workspace_premium</span>
-                <span>Gói dịch vụ</span>
-              </button>
-
-              <button
-                onClick={() => navigate('/settings/activity')}
-                className="relative pb-3 font-heading text-[16px] text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1 focus:outline-none cursor-pointer"
-                type="button"
-              >
-                <span className="material-symbols-outlined text-[20px]">history</span>
-                <span>Nhật ký hoạt động</span>
-              </button>
-            </nav>
-          </div>
+      {loading ? (
+        <div className="flex flex-col gap-3">
+          {[0, 1, 2].map((key) => (
+            <Skeleton key={key} variant="rectangular" className="h-[88px] rounded-[20px]" />
+          ))}
         </div>
-
-        {/* Plan Staff Slot Usage Widget */}
-        <div className="bg-white rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm border border-outline-border">
-          <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-primary shrink-0">
-              <span className="material-symbols-outlined text-[22px]">badge</span>
+      ) : members.length <= 1 ? (
+        <>
+          {sorted.map((member) => (
+            <div key={member.id} className="rounded-[20px] bg-white border border-brand-line p-4 flex items-center gap-3.5">
+              <span className="w-11 h-11 rounded-full bg-brand-ink text-brand-paper text-[14px] font-bold flex items-center justify-center">{member.avatarInitials}</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-[15px] font-semibold text-brand-ink">{member.userName}</p>
+                <p className="text-[13px] text-brand-muted truncate">{member.email}</p>
+              </div>
+              <span className={`h-7 px-3 rounded-full text-[12px] font-semibold flex items-center ${ROLE[member.role]?.className ?? ROLE.staff.className}`}>{ROLE[member.role]?.label ?? member.role}</span>
             </div>
-            <div className="flex flex-col">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className=" text-[14px] text-on-surface font-medium">
-                  Đã dùng <strong>{staffList.length}/3</strong> tài khoản nhân viên theo gói Premium
-                </span>
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-outline"></span>
-                <button
-                  onClick={() => navigate('/settings/plans')}
-                  className=" text-[12px] text-primary font-semibold hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-                  type="button"
-                >
-                  <span>Nâng gói</span>
-                  <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+          ))}
+          <div className="rounded-[22px] bg-white border border-brand-line">
+            <EmptyState
+              icon="group_add"
+              title="Bạn đang bán một mình"
+              description="Mời người đóng gói, trực chat hay chạy quảng cáo. Mỗi người chỉ thấy đúng phần bạn cho phép."
+            />
+          </div>
+        </>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {sorted.map((member) => {
+            const role = ROLE[member.role] ?? ROLE.staff;
+            const pending = member.status === 'invited';
+            const editable = isOwner && member.role !== 'owner';
+            return (
+              <li key={member.id} className="rounded-[20px] bg-white border border-brand-line p-4 sm:p-5 flex flex-col gap-4 lg:flex-row lg:items-center">
+                <div className="flex items-center gap-3.5 lg:w-[34%] min-w-0">
+                  <span className={`w-11 h-11 shrink-0 rounded-full text-[14px] font-bold flex items-center justify-center ${pending ? 'border-2 border-dashed border-brand-line text-brand-muted' : 'bg-brand-ink text-brand-paper'}`}>
+                    {member.avatarInitials || member.email.charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-semibold text-brand-ink truncate">{pending ? member.email : member.userName}</p>
+                    <p className="text-[13px] text-brand-muted truncate">{pending ? 'Chờ nhận lời mời' : member.email}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+                  <span className={`h-7 px-3 rounded-full text-[12px] font-semibold flex items-center ${role.className}`}>{role.label}</span>
+                  {member.role === 'owner' ? (
+                    <span className="text-[13px] text-brand-muted">Toàn quyền mọi gian hàng</span>
+                  ) : member.shopAccess.length === 0 ? (
+                    <span className="text-[13px] text-brand-accent">Chưa được giao gian hàng nào</span>
+                  ) : (
+                    member.shopAccess.map((access) => (
+                      <span key={access.shopId} className="inline-flex items-center gap-1.5 h-7 pl-0.5 pr-2.5 rounded-full border border-brand-line text-[12px] text-brand-ink">
+                        <ChannelMark channel={access.channel} size="sm" />
+                        <span className="truncate max-w-[160px]">{access.shopName}</span>
+                      </span>
+                    ))
+                  )}
+                </div>
+                <div className="flex items-center gap-3 lg:justify-end lg:w-[260px] shrink-0">
+                  <span className="text-[13px] text-brand-muted flex-1 lg:flex-none lg:text-right">
+                    {pending ? 'Lời mời hết hạn sau 7 ngày' : member.lastActiveAt ? `Hoạt động ${formatRelativeTime(member.lastActiveAt).toLowerCase()}` : 'Chưa đăng nhập'}
+                  </span>
+                  {editable && (
+                    <Button variant="outline" size="sm" onClick={() => openEditor(member)}>
+                      Phân quyền
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <AnimatePresence>
+        {editing && draft && (
+          <div className="fixed inset-0 z-[70]">
+            <motion.button
+              type="button"
+              aria-label="Đóng"
+              onClick={() => !saving && setEditing(null)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-brand-ink/40 backdrop-blur-[2px] cursor-default"
+            />
+            <motion.aside
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Phân quyền cho ${editing.userName}`}
+              initial={reduceMotion ? { opacity: 0 } : { x: '100%' }}
+              animate={reduceMotion ? { opacity: 1 } : { x: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { x: '100%' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 40 }}
+              className="absolute top-0 right-0 h-full w-[460px] max-w-full bg-brand-paper flex flex-col shadow-[-30px_0_60px_-30px_rgba(20,20,20,0.5)]"
+            >
+              <header className="px-6 pt-6 pb-5 bg-white border-b border-brand-line flex items-start gap-3.5">
+                <span className="w-12 h-12 shrink-0 rounded-full bg-brand-ink text-brand-paper text-[15px] font-bold flex items-center justify-center">{editing.avatarInitials}</span>
+                <div className="flex-1 min-w-0">
+                  <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-brand-ink">{editing.userName}</h2>
+                  <p className="text-[13px] text-brand-muted truncate">{editing.email}</p>
+                </div>
+                <button type="button" onClick={() => setEditing(null)} aria-label="Đóng" className="w-9 h-9 rounded-full flex items-center justify-center text-brand-muted hover:bg-brand-sand cursor-pointer">
+                  <span className="material-symbols-outlined text-[21px]">close</span>
+                </button>
+              </header>
+              <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
+                <div>
+                  <p className="text-[14px] font-medium text-brand-ink">Dùng mẫu có sẵn</p>
+                  <div className="mt-2 flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setDraft(JSON.parse(JSON.stringify(PRESETS.manager)) as PermissionSetDto)}>
+                      Quản lý
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setDraft(JSON.parse(JSON.stringify(PRESETS.staff)) as PermissionSetDto)}>
+                      Nhân viên bán hàng
+                    </Button>
+                  </div>
+                </div>
+                <ul className="rounded-[18px] bg-white border border-brand-line divide-y divide-brand-line">
+                  {MODULES.map((module) => (
+                    <li key={module.key} className="p-4">
+                      <p className="text-[15px] font-semibold text-brand-ink">{module.label}</p>
+                      <div className="mt-3 flex items-center justify-between gap-3">
+                        <span className="text-[13px] text-brand-muted">
+                          <span className="font-medium text-brand-ink">Xem</span> · {module.view}
+                        </span>
+                        <Toggle checked={draft[module.key].view} onChange={(value) => setPermission(module.key, 'view', value)} label={`Cho xem ${module.label}`} />
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-3">
+                        <span className="text-[13px] text-brand-muted">
+                          <span className="font-medium text-brand-ink">Sửa</span> · {module.edit}
+                        </span>
+                        <Toggle checked={draft[module.key].edit} onChange={(value) => setPermission(module.key, 'edit', value)} label={`Cho sửa ${module.label}`} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={() => setRemoveTarget(editing)} className="self-start inline-flex items-center gap-1.5 text-[14px] font-semibold text-error hover:underline cursor-pointer">
+                  <span className="material-symbols-outlined text-[19px]">person_remove</span>
+                  Gỡ khỏi workspace
                 </button>
               </div>
-              <p className=" text-[12px] text-on-surface-variant">
-                {staffList.length < 3
-                  ? `Còn lại ${3 - staffList.length} slot thành viên. Nâng cấp để mở rộng phân quyền chuyên sâu đa cửa hàng.`
-                  : 'Đã đạt giới hạn nhân viên của gói. Vui lòng nâng cấp gói Highclass để thêm thành viên không giới hạn.'}
-              </p>
-            </div>
+              <footer className="px-6 py-4 bg-white border-t border-brand-line flex gap-2">
+                <Button variant="ghost" className="flex-1" onClick={() => setEditing(null)} disabled={saving}>
+                  Hủy
+                </Button>
+                <Button className="flex-1" onClick={savePermissions} isLoading={saving}>
+                  Lưu quyền
+                </Button>
+              </footer>
+            </motion.aside>
           </div>
+        )}
+      </AnimatePresence>
 
-          <div className="flex items-center gap-2 self-end md:self-auto">
-            <div className="relative hidden lg:block">
-              <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-outline">
-                search
-              </span>
+      <Modal
+        open={inviteOpen}
+        onClose={() => !inviting && setInviteOpen(false)}
+        title="Mời nhân viên"
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setInviteOpen(false)} disabled={inviting}>
+              Hủy
+            </Button>
+            <Button onClick={submitInvite} isLoading={inviting} disabled={seatsFull}>
+              Gửi lời mời
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-5">
+          {seatsFull && <p className="rounded-[14px] bg-warning-container px-4 py-3 text-[13px] text-brand-ink">Gói hiện tại đã đủ {seatLimit} tài khoản. Nâng gói trong tab Gói dịch vụ để mời thêm.</p>}
+          <Field label="Email" error={inviteSubmitted ? emailError : null} hint="Người được mời nhận email để tạo mật khẩu và đăng nhập.">
+            {({ id, describedBy, invalid }) => (
               <input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 pr-3 py-1.5 h-10 text-[12px]  rounded-lg bg-surface-container text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary w-56"
-                placeholder="Tìm tên, email nhân viên..."
-                type="text"
+                id={id}
+                type="email"
+                autoComplete="off"
+                aria-describedby={describedBy}
+                aria-invalid={invalid || undefined}
+                value={inviteEmail}
+                onChange={(event) => setInviteEmail(event.target.value)}
+                placeholder="ten@gmail.com"
+                className={fieldClass(invalid, 'h-11 px-3.5')}
               />
+            )}
+          </Field>
+          <fieldset>
+            <legend className="text-[14px] font-medium text-brand-ink mb-2">Vai trò</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(['staff', 'manager'] as const).map((role) => (
+                <label
+                  key={role}
+                  className={`rounded-[16px] border p-3.5 cursor-pointer ${inviteRole === role ? 'border-brand-ink ring-4 ring-brand-ink/8 bg-white' : 'border-brand-line bg-white hover:border-brand-ink/30'}`}
+                >
+                  <input type="radio" name="invite-role" className="sr-only" checked={inviteRole === role} onChange={() => setInviteRole(role)} />
+                  <span className="block text-[14px] font-semibold text-brand-ink">{ROLE[role].label}</span>
+                  <span className="block text-[12px] text-brand-muted">
+                    {role === 'manager' ? 'Sửa sản phẩm, gian hàng, dùng AI. Không đổi gói.' : 'Sửa sản phẩm được giao. Xem gian hàng và việc AI nhắc.'}
+                  </span>
+                </label>
+              ))}
             </div>
-            <button
-              onClick={() => setIsInviteModalOpen(true)}
-              className="h-10 px-4 rounded-lg bg-primary-container text-white  text-[14px] font-semibold flex items-center gap-1.5 hover:opacity-95 shadow-sm transition-all active:scale-98 cursor-pointer"
-              id="btnOpenInviteModal"
-              type="button"
-            >
-              <span className="material-symbols-outlined text-[18px]">person_add</span>
-              <span>Mời nhân viên</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Staff Table */}
-        <div className="bg-white rounded-xl shadow-sm overflow-hidden flex flex-col border border-outline-border">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-surface-container-low h-10 text-on-surface-muted  text-[12px] uppercase tracking-wider border-b border-outline-border">
-                  <th className="px-4 font-semibold">Nhân viên</th>
-                  <th className="px-4 font-semibold">Vai trò</th>
-                  <th className="px-4 font-semibold">Phạm vi truy cập</th>
-                  <th className="px-4 font-semibold">Trạng thái</th>
-                  <th className="px-4 font-semibold text-right">Hoạt động gần nhất</th>
-                  <th className="px-4 font-semibold text-center w-28">Thao tác</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-outline-border text-[14px] ">
-                {loading ? (
-                  <tr><td colSpan={5} className="py-16 text-center">
-                    <span className="material-symbols-outlined text-[32px] text-primary-container animate-spin">progress_activity</span>
-                  </td></tr>
-                ) : filteredStaff.length === 0 ? (
-                  <tr><td colSpan={5} className="py-16 text-center text-on-surface-muted text-[14px]">
-                    Chưa có nhân viên nào.
-                  </td></tr>
-                ) : null}
-                {filteredStaff.map((staff) => {
-                  const isSelected = selectedStaff?.id === staff.id && isDrawerOpen;
-
+          </fieldset>
+          <fieldset>
+            <legend className="text-[14px] font-medium text-brand-ink mb-2">Được làm việc với gian hàng</legend>
+            {shops.length === 0 ? (
+              <p className="text-[14px] text-brand-muted">Chưa có gian hàng nào. Bạn có thể giao gian hàng sau.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {shops.map((shop) => {
+                  const checked = inviteShops.includes(shop.id);
                   return (
-                    <motion.tr
-                      key={staff.id}
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: Math.min(filteredStaff.indexOf(staff), 10) * 0.05, duration: 0.2 }}
-                      onClick={() => handleOpenDrawer(staff)}
-                      className={`transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-surface-container-high/70 border-l-2 border-primary-container'
-                          : 'hover:bg-surface-container-low/60'
-                      }`}
-                    >
-                      {/* Name & Avatar */}
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <div className="relative shrink-0">
-                            {staff.avatar ? (
-                              <img
-                                className="w-9 h-9 rounded-full object-cover"
-                                alt={staff.name}
-                                src={staff.avatar}
-                              />
-                            ) : (
-                              <div className="w-9 h-9 rounded-full bg-surface-container-highest text-primary font-semibold flex items-center justify-center shrink-0 text-[13px]">
-                                {staff.initials}
-                              </div>
-                            )}
-                            <span
-                              className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-white ${
-                                staff.status === 'active' ? 'bg-emerald-500' : 'bg-amber-400'
-                              }`}
-                            ></span>
-                          </div>
-
-                          <div className="flex flex-col min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={` text-[14px] font-semibold truncate ${
-                                  isSelected ? 'text-primary' : 'text-on-surface'
-                                }`}
-                              >
-                                {staff.name}
-                              </span>
-                              {staff.isOwner && (
-                                <span className="material-symbols-outlined text-[16px] text-primary" title="Chủ tài khoản">
-                                  verified
-                                </span>
-                              )}
-                              {isSelected && (
-                                <span className="px-1.5 py-0.2 bg-primary/10 text-primary text-[10px] font-semibold rounded">
-                                  Đang xem
-                                </span>
-                              )}
-                            </div>
-                            <span className=" text-[12px] text-on-surface-muted truncate">
-                              {staff.email}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Role Badge */}
-                      <td className="px-4 py-3">
-                        {staff.role === 'owner' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-container text-white  text-[12px] font-semibold">
-                            <span className="material-symbols-outlined text-[13px]">shield_person</span>
-                            <span>Chủ tài khoản</span>
-                          </span>
-                        )}
-                        {staff.role === 'manager' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800  text-[12px] font-semibold">
-                            <span className="material-symbols-outlined text-[13px]">manage_accounts</span>
-                            <span>Quản lý</span>
-                          </span>
-                        )}
-                        {staff.role === 'staff' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container  text-[12px] font-semibold">
-                            <span className="material-symbols-outlined text-[13px]">person</span>
-                            <span>Nhân viên</span>
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Store Access Scope */}
-                      <td className="px-4 py-3">
-                        {staff.role === 'owner' ? (
-                          <div className="flex items-center gap-1 text-on-surface  text-[13px] font-medium">
-                            <span className="material-symbols-outlined text-[16px] text-primary">all_inclusive</span>
-                            <span>Tất cả gian hàng (Toàn quyền)</span>
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {staff.storeTags.map((tag, idx) => (
-                              <span
-                                key={idx}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium  ${tag.color}`}
-                              >
-                                <span className="material-symbols-outlined text-[13px]">{tag.icon}</span>
-                                <span>{tag.label}</span>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Status */}
-                      <td className="px-4 py-3">
-                        {staff.status === 'active' ? (
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
-                            <span className=" text-[12px] text-emerald-800 font-medium">
-                              Đang hoạt động
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex flex-col gap-0.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800  text-[11px] font-medium w-fit">
-                              <span className="material-symbols-outlined text-[12px]">schedule</span>
-                              <span>Chờ chấp nhận lời mời</span>
-                            </span>
-                            <span className="text-[10px] text-outline italic pl-1">
-                              Tự hết hạn sau 7 ngày
-                            </span>
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Last Active */}
-                      <td className="px-4 py-3 text-right  text-[13px] text-on-surface-muted tabular-nums">
-                        {staff.lastActive}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="px-4 py-3 text-center" onClick={(e) => e.stopPropagation()}>
-                        {staff.role === 'owner' && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDrawer(staff)}
-                            className="px-2.5 py-1 text-primary  text-[12px] font-semibold hover:underline rounded hover:bg-surface-container transition-colors cursor-pointer"
-                          >
-                            Xem quyền
-                          </button>
-                        )}
-                        {staff.role === 'manager' && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDrawer(staff)}
-                            className="px-2.5 py-1 rounded bg-primary-container text-white  text-[12px] font-semibold shadow-sm cursor-pointer hover:bg-primary"
-                          >
-                            Phân quyền
-                          </button>
-                        )}
-                        {staff.role === 'staff' && (
-                          <button
-                            onClick={() => handleResendInvite(staff.name)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-primary text-primary  text-[12px] font-semibold hover:bg-surface-container-highest/40 transition-colors shadow-sm cursor-pointer"
-                            title="Gửi lại thư mời qua email"
-                            type="button"
-                          >
-                            <span className="material-symbols-outlined text-[14px]">forward_to_inbox</span>
-                            <span>Gửi lại</span>
-                          </button>
-                        )}
-                      </td>
-                    </motion.tr>
+                    <label key={shop.id} className={`flex items-center gap-2 h-10 pl-1.5 pr-3.5 rounded-full border cursor-pointer text-[13px] font-medium ${checked ? 'border-brand-ink text-brand-ink bg-white' : 'border-brand-line text-brand-muted bg-white'}`}>
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={checked}
+                        onChange={() => setInviteShops((current) => (checked ? current.filter((value) => value !== shop.id) : [...current, shop.id]))}
+                      />
+                      <ChannelMark channel={shop.channel} size="sm" />
+                      {shop.shopName}
+                      {checked && <span className="material-symbols-outlined text-[17px]">check</span>}
+                    </label>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination Footer */}
-          <div className="p-4 bg-white flex items-center justify-between text-on-surface-muted  text-[12px] border-t border-outline-border">
-            <div className="flex items-center gap-1">
-              <span>
-                Hiển thị <strong>{filteredStaff.length}</strong> trên tổng số <strong>{staffList.length}</strong> thành viên
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                className="px-2.5 py-1 rounded bg-surface-container text-outline opacity-60 cursor-not-allowed"
-                disabled
-                type="button"
-              >
-                Trước
-              </button>
-              <span className="px-2 font-semibold text-primary">1</span>
-              <button
-                className="px-2.5 py-1 rounded bg-surface-container text-outline opacity-60 cursor-not-allowed"
-                disabled
-                type="button"
-              >
-                Sau
-              </button>
-            </div>
-          </div>
+              </div>
+            )}
+          </fieldset>
         </div>
-      </div>
+      </Modal>
 
-      {/* Slide-over Drawer: Phân quyền */}
-      {isDrawerOpen && selectedStaff && (
-        <aside
-          className="fixed top-16 right-0 bottom-0 w-[380px] bg-white shadow-2xl z-40 flex flex-col justify-between border-l border-outline-border animate-in slide-in-from-right duration-200"
-          id="drawerPermission"
-        >
-          <div className="flex flex-col h-full overflow-y-auto">
-            {/* Drawer Header */}
-            <div className="p-6 bg-surface-container-low flex items-start justify-between border-b border-outline-border">
-              <div className="flex items-center gap-3">
-                {selectedStaff.avatar ? (
-                  <img
-                    className="w-12 h-12 rounded-full object-cover ring-2 ring-primary-container"
-                    alt={selectedStaff.name}
-                    src={selectedStaff.avatar}
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-primary-container text-white font-bold text-[16px] flex items-center justify-center ring-2 ring-primary-container">
-                    {selectedStaff.initials}
-                  </div>
-                )}
-                <div className="flex flex-col min-w-0">
-                  <span className="font-heading text-[16px] font-semibold text-on-surface truncate">
-                    Phân quyền: {selectedStaff.name}
-                  </span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className=" text-[12px] text-on-surface-variant">
-                      Vai trò: <strong>{selectedStaff.roleLabel}</strong> • {selectedStaff.storeAccessText}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <button
-                aria-label="Đóng panel"
-                className="p-1 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
-                onClick={() => setIsDrawerOpen(false)}
-                type="button"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
-
-            {/* Scope Strip */}
-            <div className="px-6 py-2 bg-surface-container-high/40 flex items-center justify-between border-b border-outline-border/60">
-              <span className=" text-[12px] text-on-surface-variant">Phạm vi áp dụng:</span>
-              <span className=" text-[12px] text-on-surface font-semibold bg-white px-2 py-0.5 rounded shadow-xs">
-                {selectedStaff.storeAccessText}
-              </span>
-            </div>
-
-            {/* Permission Matrix */}
-            <div className="p-6 flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <span className="font-heading text-[16px] text-on-surface font-semibold">
-                  Ma trận quyền hạn
-                </span>
-                <span className=" text-[12px] text-on-surface-muted">Theo module chức năng</span>
-              </div>
-
-              <div className="bg-surface-container rounded-xl p-2 flex flex-col gap-2">
-                <div className="grid grid-cols-12 items-center px-2 py-1  text-[12px] text-on-surface-muted uppercase tracking-wider font-semibold">
-                  <span className="col-span-6">Chức năng</span>
-                  <span className="col-span-3 text-center">Xem</span>
-                  <span className="col-span-3 text-center">Chỉnh sửa</span>
-                </div>
-
-                {/* Module 1: Sản phẩm */}
-                <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
-                  <div className="col-span-6 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[18px] text-primary">inventory_2</span>
-                    <span className=" text-[14px] font-semibold text-on-surface">Sản phẩm</span>
-                  </div>
-                  <div className="col-span-3 flex justify-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedStaff.permissions.products.view}
-                      onChange={(e) =>
-                        setSelectedStaff({
-                          ...selectedStaff,
-                          permissions: {
-                            ...selectedStaff.permissions,
-                            products: { ...selectedStaff.permissions.products, view: e.target.checked },
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
-                    />
-                  </div>
-                  <div className="col-span-3 flex justify-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedStaff.permissions.products.edit}
-                      onChange={(e) =>
-                        setSelectedStaff({
-                          ...selectedStaff,
-                          permissions: {
-                            ...selectedStaff.permissions,
-                            products: { ...selectedStaff.permissions.products, edit: e.target.checked },
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
-                    />
-                  </div>
-                </div>
-
-                {/* Module 2: Gian hàng */}
-                <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
-                  <div className="col-span-6 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[18px] text-primary">storefront</span>
-                    <span className=" text-[14px] font-semibold text-on-surface">Gian hàng</span>
-                  </div>
-                  <div className="col-span-3 flex justify-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedStaff.permissions.stores.view}
-                      onChange={(e) =>
-                        setSelectedStaff({
-                          ...selectedStaff,
-                          permissions: {
-                            ...selectedStaff.permissions,
-                            stores: { ...selectedStaff.permissions.stores, view: e.target.checked },
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
-                    />
-                  </div>
-                  <div className="col-span-3 flex justify-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedStaff.permissions.stores.edit}
-                      onChange={(e) =>
-                        setSelectedStaff({
-                          ...selectedStaff,
-                          permissions: {
-                            ...selectedStaff.permissions,
-                            stores: { ...selectedStaff.permissions.stores, edit: e.target.checked },
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
-                    />
-                  </div>
-                </div>
-
-                {/* Module 3: Task vụ AI */}
-                <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
-                  <div className="col-span-6 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[18px] text-primary">smart_toy</span>
-                    <span className=" text-[14px] font-semibold text-on-surface">Tác vụ AI</span>
-                  </div>
-                  <div className="col-span-3 flex justify-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedStaff.permissions.aiTasks.view}
-                      onChange={(e) =>
-                        setSelectedStaff({
-                          ...selectedStaff,
-                          permissions: {
-                            ...selectedStaff.permissions,
-                            aiTasks: { ...selectedStaff.permissions.aiTasks, view: e.target.checked },
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
-                    />
-                  </div>
-                  <div className="col-span-3 flex justify-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedStaff.permissions.aiTasks.edit}
-                      onChange={(e) =>
-                        setSelectedStaff({
-                          ...selectedStaff,
-                          permissions: {
-                            ...selectedStaff.permissions,
-                            aiTasks: { ...selectedStaff.permissions.aiTasks, edit: e.target.checked },
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
-                    />
-                  </div>
-                </div>
-
-                {/* Module 4: Cài đặt */}
-                <div className="grid grid-cols-12 items-center bg-white p-2 rounded-lg shadow-xs">
-                  <div className="col-span-6 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[18px] text-primary">settings</span>
-                    <span className=" text-[14px] font-semibold text-on-surface">Cài đặt</span>
-                  </div>
-                  <div className="col-span-3 flex justify-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedStaff.permissions.settings.view}
-                      onChange={(e) =>
-                        setSelectedStaff({
-                          ...selectedStaff,
-                          permissions: {
-                            ...selectedStaff.permissions,
-                            settings: { ...selectedStaff.permissions.settings, view: e.target.checked },
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
-                    />
-                  </div>
-                  <div className="col-span-3 flex justify-center">
-                    <input
-                      type="checkbox"
-                      checked={selectedStaff.permissions.settings.edit}
-                      onChange={(e) =>
-                        setSelectedStaff({
-                          ...selectedStaff,
-                          permissions: {
-                            ...selectedStaff.permissions,
-                            settings: { ...selectedStaff.permissions.settings, edit: e.target.checked },
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded text-primary-container focus:ring-primary-container cursor-pointer accent-primary-container"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Informational Callout */}
-              <div className="p-3 rounded-lg bg-surface-container-high/60 flex items-start gap-2 text-on-surface-variant">
-                <span className="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5">info</span>
-                <span className=" text-[12px] leading-relaxed">
-                  Mọi thay đổi quyền sẽ có hiệu lực ngay trong phiên đăng nhập kế tiếp của nhân viên này.
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Drawer Action Footer */}
-          <div className="p-6 bg-white flex items-center justify-end gap-3 shadow-md border-t border-outline-border">
-            <button
-              className="h-10 px-4 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface  text-[14px] font-medium transition-colors cursor-pointer"
-              onClick={() => setIsDrawerOpen(false)}
-              type="button"
-            >
-              Đóng
-            </button>
-            <button
-              className="h-10 px-4 rounded-lg bg-primary-container text-white  text-[14px] font-semibold hover:bg-primary shadow-sm transition-all active:scale-98 flex items-center gap-1 cursor-pointer"
-              onClick={handleSavePermissions}
-              type="button"
-            >
-              <span className="material-symbols-outlined text-[18px]">check</span>
-              <span>Lưu thay đổi</span>
-            </button>
-          </div>
-        </aside>
-      )}
-
-      {/* Invite Member Modal */}
-      {isInviteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" id="modalInviteMember">
-          <div
-            className="absolute inset-0 bg-inverse-surface/50 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsInviteModalOpen(false)}
-          ></div>
-
-          <div className="relative w-full max-w-[560px] max-h-[90vh] bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col z-10 animate-in fade-in zoom-in-95 duration-200">
-            {/* Modal Header */}
-            <div className="px-6 py-4 flex items-center justify-between bg-surface-container-low border-b border-outline-border shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <span className="material-symbols-outlined text-[22px]">person_add</span>
-                </div>
-                <div className="flex flex-col">
-                  <h2 className="font-heading text-[18px] text-on-surface font-semibold">
-                    Mời nhân viên mới vào shop
-                  </h2>
-                  <span className=" text-[12px] text-on-surface-variant">
-                    Phân bổ vai trò & cấp quyền gian hàng tương ứng
-                  </span>
-                </div>
-              </div>
-              <button
-                aria-label="Đóng"
-                className="p-1.5 rounded-lg text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
-                onClick={() => setIsInviteModalOpen(false)}
-                type="button"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
-
-            {/* Modal Form */}
-            <form onSubmit={handleSubmitInvite} className="p-6 flex flex-col gap-5 overflow-y-auto flex-1">
-              {/* Input Email */}
-              <div className="flex flex-col gap-1.5">
-                <label className=" text-[14px] font-semibold text-on-surface flex items-center justify-between" htmlFor="inviteEmail">
-                  <span>
-                    Địa chỉ Email nhân viên <span className="text-red-500">*</span>
-                  </span>
-                  <span className=" text-[11px] text-on-surface-muted">
-                    Hệ thống gửi thư mời qua email
-                  </span>
-                </label>
-                <div className="relative">
-                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-outline">
-                    mail
-                  </span>
-                  <input
-                    className="w-full pl-9 pr-3 py-2 text-[14px]  rounded-lg bg-white border border-outline-border text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary shadow-xs"
-                    id="inviteEmail"
-                    type="email"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Role Radio Group */}
-              <div className="flex flex-col gap-1.5">
-                <label className=" text-[14px] font-semibold text-on-surface">
-                  Chọn vai trò truy cập <span className="text-red-500">*</span>
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label
-                    className={`flex items-start gap-2.5 p-3 rounded-lg cursor-pointer transition-all ${
-                      inviteRole === 'manager'
-                        ? 'bg-surface-container-high ring-2 ring-primary'
-                        : 'bg-white border border-outline-border hover:bg-surface-container-low'
-                    }`}
-                  >
-                    <input
-                      checked={inviteRole === 'manager'}
-                      onChange={() => setInviteRole('manager')}
-                      className="mt-1 h-4 w-4 text-primary focus:ring-primary accent-primary"
-                      name="inviteRole"
-                      type="radio"
-                      value="manager"
-                    />
-                    <div className="flex flex-col">
-                      <div className="flex items-center gap-1">
-                        <span className=" text-[14px] font-semibold text-primary">
-                          Quản lý
-                        </span>
-                        <span className="px-1.5 py-0.2 bg-primary-container text-white text-[10px] font-semibold rounded">
-                          Khuyên dùng
-                        </span>
-                      </div>
-                      <span className=" text-[12px] text-on-surface-variant mt-0.5">
-                        Xem & cấu hình các tính năng vận hành AI
-                      </span>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`flex items-start gap-2.5 p-3 rounded-lg cursor-pointer transition-all ${
-                      inviteRole === 'staff'
-                        ? 'bg-surface-container-high ring-2 ring-primary'
-                        : 'bg-white border border-outline-border hover:bg-surface-container-low'
-                    }`}
-                  >
-                    <input
-                      checked={inviteRole === 'staff'}
-                      onChange={() => setInviteRole('staff')}
-                      className="mt-1 h-4 w-4 text-primary focus:ring-primary accent-primary"
-                      name="inviteRole"
-                      type="radio"
-                      value="staff"
-                    />
-                    <div className="flex flex-col">
-                      <span className=" text-[14px] font-semibold text-on-surface">
-                        Nhân viên
-                      </span>
-                      <span className=" text-[12px] text-on-surface-variant mt-0.5">
-                        Chỉ xem và thực thi các tác vụ được chỉ định
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              {/* Stores Allowed to Access */}
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <label className=" text-[14px] font-semibold text-on-surface">
-                    Gian hàng được phép truy cập
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setInviteStores({ shopee: true, tiktok: true, website: true })}
-                    className=" text-[11px] text-primary font-medium cursor-pointer hover:underline"
-                  >
-                    Chọn tất cả
-                  </button>
-                </div>
-
-                <div className="flex flex-col gap-2 bg-surface-container-low p-3 rounded-lg border border-outline-border">
-                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-surface-container-high/40 cursor-pointer shadow-xs transition-colors">
-                    <input
-                      checked={inviteStores.shopee}
-                      onChange={(e) => setInviteStores({ ...inviteStores, shopee: e.target.checked })}
-                      className="h-4 w-4 rounded text-primary focus:ring-primary accent-primary"
-                      type="checkbox"
-                    />
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="material-symbols-outlined text-[18px] text-orange-600">storefront</span>
-                      <span className=" text-[13px] font-medium text-on-surface">
-                        Shopee • 22.11 Official
-                      </span>
-                    </div>
-                  </label>
-
-                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-surface-container-high/40 cursor-pointer shadow-xs transition-colors">
-                    <input
-                      checked={inviteStores.tiktok}
-                      onChange={(e) => setInviteStores({ ...inviteStores, tiktok: e.target.checked })}
-                      className="h-4 w-4 rounded text-primary focus:ring-primary accent-primary"
-                      type="checkbox"
-                    />
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="material-symbols-outlined text-[18px] text-on-surface">shopping_bag</span>
-                      <span className=" text-[13px] font-medium text-on-surface">
-                        TikTok Shop • 22.11 Fashion
-                      </span>
-                    </div>
-                  </label>
-
-                  <label className="flex items-center gap-3 p-2 rounded bg-white hover:bg-surface-container-high/40 cursor-pointer shadow-xs transition-colors">
-                    <input
-                      checked={inviteStores.website}
-                      onChange={(e) => setInviteStores({ ...inviteStores, website: e.target.checked })}
-                      className="h-4 w-4 rounded text-primary focus:ring-primary accent-primary"
-                      type="checkbox"
-                    />
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="material-symbols-outlined text-[18px] text-amber-600">language</span>
-                      <span className=" text-[13px] font-medium text-on-surface">
-                        Website • vuongquocbep.vn
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              {/* Modal Footer */}
-              <div className="pt-2 flex items-center justify-end gap-3 border-t border-outline-border">
-                <button
-                  type="button"
-                  onClick={() => setIsInviteModalOpen(false)}
-                  className="h-10 px-4 rounded-lg bg-white border border-outline-border hover:bg-surface-container-low text-on-surface  text-[14px] font-medium transition-colors cursor-pointer"
-                >
-                  Huỷ
-                </button>
-                <button
-                  type="submit"
-                  className="h-10 px-6 rounded-lg bg-primary-container text-white  text-[14px] font-semibold hover:bg-primary shadow-sm transition-all active:scale-98 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[18px]">send</span>
-                  <span>Gửi lời mời</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+      <ConfirmDialog
+        open={removeTarget !== null}
+        onClose={() => setRemoveTarget(null)}
+        title={`Gỡ ${removeTarget?.userName ?? ''} khỏi workspace?`}
+        description="Người này sẽ không đăng nhập vào workspace được nữa. Lịch sử thao tác của họ vẫn được giữ trong nhật ký."
+        confirmLabel="Gỡ khỏi workspace"
+        tone="danger"
+        onConfirm={removeMember}
+      />
+    </SettingsShell>
   );
 };

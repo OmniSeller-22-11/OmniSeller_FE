@@ -1,6 +1,25 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
+import { Eye, EyeOff, Loader2, Lock, Mail, Store, User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { AuthDivider, AuthError, AuthField, AuthLayout, authInputClass, authItem, authPrimaryButtonClass } from '../components/auth/AuthLayout';
+import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
+import { authErrorMessage } from '../utils/authErrorMessage';
+import { EText } from '../components/site/Editable';
+
+type Strength = 'weak' | 'medium' | 'strong';
+
+const STRENGTH_LABEL: Record<Strength, string> = { weak: 'Yếu', medium: 'Trung bình', strong: 'Mạnh' };
+const STRENGTH_TEXT: Record<Strength, string> = { weak: 'text-[#B42318]', medium: 'text-warning', strong: 'text-success' };
+const STRENGTH_BAR: Record<Strength, string> = { weak: 'bg-[#B42318]', medium: 'bg-warning', strong: 'bg-success' };
+const STRENGTH_LEVEL: Record<Strength, number> = { weak: 1, medium: 2, strong: 3 };
+
+function passwordStrength(password: string): Strength {
+  if (password.length < 8 || /^[a-zA-Z]+$/.test(password)) return 'weak';
+  if (/[^a-zA-Z0-9]/.test(password)) return 'strong';
+  return 'medium';
+}
 
 export const RegisterScreen: React.FC = () => {
   const navigate = useNavigate();
@@ -14,13 +33,7 @@ export const RegisterScreen: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
 
-  const getPasswordStrength = () => {
-    if (password.length === 0) return 'weak';
-    if (password.length < 8 || /^[a-zA-Z]+$/.test(password)) return 'weak';
-    if (/[^a-zA-Z0-9]/.test(password)) return 'strong';
-    return 'medium';
-  };
-  const strength = getPasswordStrength();
+  const strength = passwordStrength(password);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,265 +42,143 @@ export const RegisterScreen: React.FC = () => {
     try {
       await auth.registerUser({ email, password, name: fullName, workspaceName: storeName });
       navigate('/onboarding/plan');
-    } catch (err: any) {
-      setServerError(err.response?.data?.message || 'Đăng ký thất bại');
+    } catch (err) {
+      setServerError(authErrorMessage(err, 'Đăng ký thất bại'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const handleGoogleCredential = useCallback(async (credential: string) => {
+    setServerError('');
+    setIsSubmitting(true);
+    try {
+      const { isNewUser } = await auth.loginWithGoogle(credential);
+      navigate(isNewUser ? '/onboarding/plan' : '/overview');
+    } catch (err) {
+      setServerError(authErrorMessage(err, 'Đăng ký bằng Google thất bại'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [auth, navigate]);
+
   return (
-    <div className="w-full min-h-screen bg-surface flex">
-      <div className="min-h-screen grid grid-cols-1 md:grid-cols-2 w-full">
-        {/* Left Column (Violet #F6F4FF) */}
-        <div className="hidden md:flex items-center justify-center p-12 bg-surface-container-low">
-          <div className="max-w-[440px] w-full flex flex-col">
-            {/* Logo & Title */}
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-[var(--radius-md)] bg-primary-container flex items-center justify-center text-white font-heading font-bold text-[22px] shadow-sm select-none">
-                O
-              </div>
-              <div className="flex flex-col">
-                <span className="font-heading font-semibold text-[22px] text-on-surface leading-none">
-                  OmniSeller
-                </span>
-                <span className=" text-[12px] text-on-surface-muted mt-1">
-                  AI Commerce OS
-                </span>
-              </div>
-            </div>
+    <AuthLayout>
+      <motion.div variants={authItem}>
+        <EText
+          as="h1"
+          slot="register.title"
+          label="Tiêu đề trang đăng ký"
+          text="Tạo tài khoản"
+          className="font-display font-extrabold text-[36px] sm:text-[clamp(34px,5vh,44px)] leading-[1.05] tracking-[-0.03em] text-brand-ink [@media(max-height:680px)]:mb-3"
+        />
+        <EText
+          slot="register.subtitle"
+          label="Mô tả trang đăng ký"
+          text="Chưa đến một phút. Bạn chọn gói ở bước tiếp theo."
+          className="mt-2 mb-[clamp(12px,3vh,32px)] text-[16px] text-brand-muted [@media(max-height:680px)]:hidden"
+        />
+      </motion.div>
 
-            {/* Tagline */}
-            <h2 className="mt-8 font-heading font-semibold text-[20px] text-on-surface leading-[1.45]">
-              Quản lý bán hàng đa kênh thông minh hơn với AI
-            </h2>
+      <motion.div variants={authItem}>
+        <GoogleSignInButton text="signup_with" onCredential={handleGoogleCredential} />
+        <p className="mt-2 text-[12px] leading-[1.5] text-brand-muted text-center">
+          Tiếp tục với Google là đồng ý Điều khoản và Chính sách bảo mật.
+        </p>
+        <AuthDivider label="hoặc dùng email" />
+      </motion.div>
 
-            {/* 3 Bullets with Check SVG */}
-            <div className="mt-6 flex flex-col gap-3.5">
-              <div className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center shrink-0">
-                  <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 16 16">
-                    <polyline points="3.5 8.5 6.5 11.5 12.5 5"></polyline>
-                  </svg>
-                </div>
-                <span className=" text-[15px] text-on-surface">
-                  Kiểm tra nội dung tự động
-                </span>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center shrink-0">
-                  <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 16 16">
-                    <polyline points="3.5 8.5 6.5 11.5 12.5 5"></polyline>
-                  </svg>
-                </div>
-                <span className=" text-[15px] text-on-surface">
-                  Phân tích lợi nhuận theo kênh
-                </span>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center shrink-0">
-                  <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 16 16">
-                    <polyline points="3.5 8.5 6.5 11.5 12.5 5"></polyline>
-                  </svg>
-                </div>
-                <span className=" text-[15px] text-on-surface">
-                  Trợ lý AI bôi đen để hỏi
-                </span>
-              </div>
-            </div>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-[clamp(8px,1.6vh,16px)]">
+        <motion.div variants={authItem} className="grid grid-cols-1 sm:grid-cols-2 gap-[clamp(8px,1.6vh,16px)]">
+          <div>
+            <label className="block mb-1.5 font-medium text-[14px]" htmlFor="full-name">Họ và tên</label>
+            <AuthField icon={<User className="w-[18px] h-[18px]" />}>
+              <input className={authInputClass} id="full-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nguyễn Văn A" type="text" autoComplete="name" required />
+            </AuthField>
           </div>
-        </div>
+          <div>
+            <label className="block mb-1.5 font-medium text-[14px]" htmlFor="store-name">Tên cửa hàng</label>
+            <AuthField icon={<Store className="w-[18px] h-[18px]" />}>
+              <input className={authInputClass} id="store-name" value={storeName} onChange={(e) => setStoreName(e.target.value)} placeholder="Gia Dụng An Nhiên" type="text" autoComplete="organization" required />
+            </AuthField>
+          </div>
+        </motion.div>
 
-        {/* Right Column (White #FFFFFF) */}
-        <div className="flex items-center justify-center p-8 md:p-12 bg-white overflow-y-auto min-h-screen">
-          <div className="w-full max-w-[400px] py-4">
-            {/* Header */}
-            <h1 className="font-heading font-semibold text-[28px] text-on-surface leading-tight">
-              Tạo tài khoản
-            </h1>
-            <p className=" text-[14px] text-on-surface-muted mt-2 mb-6">
-              Bắt đầu miễn phí, nâng cấp khi bạn cần
-            </p>
+        <motion.div variants={authItem}>
+          <label className="block mb-1.5 font-medium text-[14px]" htmlFor="email">Email</label>
+          <AuthField icon={<Mail className="w-[18px] h-[18px]" />}>
+            <input className={authInputClass} id="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ban@cuahang.vn" type="email" autoComplete="email" required />
+          </AuthField>
+        </motion.div>
 
-            {/* Registration Form */}
-            <form onSubmit={handleSubmit}>
-              {/* Input 1: Họ và tên */}
-              <div>
-                <label className="block text-[14px] font-medium text-on-surface mb-1.5 " htmlFor="full-name">
-                  Họ và tên
-                </label>
-                <input
-                  className="w-full h-11 px-3.5 rounded-[var(--radius-md)] border border-outline-border text-[14px] text-on-surface placeholder:text-on-surface-muted outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all "
-                  id="full-name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Nguyễn Văn A"
-                  type="text"
-                  required
-                />
-              </div>
-
-              {/* Input 2: Email */}
-              <div className="mt-4">
-                <label className="block text-[14px] font-medium text-on-surface mb-1.5 " htmlFor="email">
-                  Email
-                </label>
-                <input
-                  className="w-full h-11 px-3.5 rounded-[var(--radius-md)] border border-outline-border text-[14px] text-on-surface placeholder:text-on-surface-muted outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all "
-                  id="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  type="email"
-                  required
-                />
-              </div>
-
-              {/* Input 3: Tên cửa hàng / doanh nghiệp */}
-              <div className="mt-4">
-                <label className="block text-[14px] font-medium text-on-surface mb-1.5 " htmlFor="store-name">
-                  Tên cửa hàng / doanh nghiệp
-                </label>
-                <input
-                  className="w-full h-11 px-3.5 rounded-[var(--radius-md)] border border-outline-border text-[14px] text-on-surface placeholder:text-on-surface-muted outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all "
-                  id="store-name"
-                  value={storeName}
-                  onChange={(e) => setStoreName(e.target.value)}
-                  placeholder="Ví dụ: 22.11 Creatives"
-                  type="text"
-                  required
-                />
-              </div>
-
-              {/* Input 4: Mật khẩu */}
-              <div className="mt-4">
-                <label className="block text-[14px] font-medium text-on-surface mb-1.5 " htmlFor="password-input">
-                  Mật khẩu
-                </label>
-                <div className="relative flex items-center">
-                  <input
-                    className="w-full h-11 pl-3.5 pr-10 rounded-[var(--radius-md)] border border-outline-border text-[14px] text-on-surface placeholder:text-on-surface-muted outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all "
-                    id="password-input"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                  />
-                  <button
-                    aria-label="Ẩn/hiện mật khẩu"
-                    className="absolute right-2.5 text-on-surface-muted hover:text-on-surface p-1 flex items-center justify-center transition-colors cursor-pointer"
-                    id="toggle-password"
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75"></path>
-                      </svg>
-                    ) : (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75"></path>
-                        <path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75"></path>
-                      </svg>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Password Strength Indicator */}
-              <div className="flex items-center gap-2 mt-2 mb-4">
-                <div className="flex items-center gap-1.5 flex-1">
-                  <div className={`h-1.5 rounded-full flex-1 ${strength === 'weak' ? 'bg-red-400' : strength === 'medium' ? 'bg-warning' : 'bg-success'}`}></div>
-                  <div className={`h-1.5 rounded-full flex-1 ${strength === 'medium' ? 'bg-warning' : strength === 'strong' ? 'bg-success' : 'bg-outline-border'}`}></div>
-                  <div className={`h-1.5 rounded-full flex-1 ${strength === 'strong' ? 'bg-success' : 'bg-outline-border'}`}></div>
-                </div>
-                <span className={`text-[12px] font-medium  shrink-0 ${strength === 'weak' ? 'text-red-500' : strength === 'medium' ? 'text-warning' : 'text-success'}`}>
-                  {strength === 'weak' ? 'Yếu' : strength === 'medium' ? 'Trung bình' : 'Mạnh'}
-                </span>
-              </div>
-
-              {/* Terms & Privacy Checkbox */}
-              <div className="mt-4 flex items-start gap-2.5">
-                <input
-                  className="w-4 h-4 mt-0.5 rounded border border-outline-border text-primary-container focus:ring-primary-container cursor-pointer shrink-0 accent-primary-container"
-                  id="terms"
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  required
-                />
-                <label className="text-[13px] leading-[1.45] text-on-surface  cursor-pointer" htmlFor="terms">
-                  Tôi đồng ý với{' '}
-                  <span className="underline text-primary-container font-medium hover:opacity-80">
-                    Điều khoản sử dụng
-                  </span>{' '}
-                  và{' '}
-                  <span className="underline text-primary-container font-medium hover:opacity-80">
-                    Chính sách bảo mật
-                  </span>
-                </label>
-              </div>
-
-              {/* Submit Button */}
-              <button
-                className="w-full h-11 bg-primary-container hover:bg-primary text-white rounded-[var(--radius-md)] font-semibold text-[15px]  mt-6 transition-colors shadow-sm flex items-center justify-center cursor-pointer active:scale-[0.99] disabled:opacity-60"
-                type="submit"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  'Tạo tài khoản'
-                )}
-              </button>
-            </form>
-
-            {serverError && (
-              <div className="mt-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-[13px] text-red-700 ">
-                {serverError}
-              </div>
-            )}
-
-            {/* Divider */}
-            <div className="relative my-5 text-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-outline-border"></div>
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-white px-3 text-[13px] text-on-surface-muted ">hoặc</span>
-              </div>
-            </div>
-
-            {/* Google Button */}
+        <motion.div variants={authItem}>
+          <label className="block mb-1.5 font-medium text-[14px]" htmlFor="password-input">Mật khẩu</label>
+          <AuthField icon={<Lock className="w-[18px] h-[18px]" />}>
+            <input
+              className={`${authInputClass} pr-12`}
+              id="password-input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Tối thiểu 8 ký tự"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
+              minLength={8}
+              aria-describedby="password-strength"
+              required
+            />
             <button
-              disabled
-              className="w-full h-11 border border-outline-border bg-white rounded-[var(--radius-md)] flex items-center justify-center gap-3 text-on-surface-muted font-medium text-[14px]  cursor-not-allowed opacity-60"
               type="button"
+              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-full text-brand-muted hover:bg-brand-sand hover:text-brand-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-ink"
             >
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"></path>
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"></path>
-              </svg>
-              <span>Đăng ký bằng Google (Sắp ra mắt)</span>
+              {showPassword ? <EyeOff className="w-[18px] h-[18px]" /> : <Eye className="w-[18px] h-[18px]" />}
             </button>
-
-            {/* Footer Link */}
-            <div className="mt-6 text-center text-[14px] text-on-surface-muted ">
-              <span>Đã có tài khoản?</span>
-              <button
-                type="button"
-                onClick={() => navigate('/login')}
-                className="text-primary-container font-semibold ml-1 hover:underline cursor-pointer"
-              >
-                Đăng nhập
-              </button>
-            </div>
+          </AuthField>
+          <div id="password-strength" className={`flex items-center gap-3 ${password.length > 0 ? 'mt-2.5' : ''}`} aria-live="polite">
+            {password.length > 0 && (
+              <>
+                <div className="flex gap-1.5 flex-1">
+                  {[1, 2, 3].map((level) => (
+                    <span key={level} className="h-1 flex-1 rounded-full bg-brand-line overflow-hidden">
+                      <motion.span
+                        className={`block h-full ${STRENGTH_BAR[strength]}`}
+                        initial={false}
+                        animate={{ width: level <= STRENGTH_LEVEL[strength] ? '100%' : '0%' }}
+                        transition={{ duration: 0.3 }}
+                      />
+                    </span>
+                  ))}
+                </div>
+                <span className={`text-[12px] font-medium shrink-0 ${STRENGTH_TEXT[strength]}`}>Độ mạnh: {STRENGTH_LABEL[strength]}</span>
+              </>
+            )}
           </div>
-        </div>
-      </div>
-    </div>
+        </motion.div>
+
+        <motion.label variants={authItem} className="flex items-start gap-2.5 cursor-pointer text-[13px] leading-[1.55]" htmlFor="terms">
+          <input className="w-4 h-4 mt-0.5 accent-brand-ink cursor-pointer shrink-0" id="terms" type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />
+          <span>
+            Tôi đồng ý với <span className="font-medium underline underline-offset-4">Điều khoản sử dụng</span> và{' '}
+            <span className="font-medium underline underline-offset-4">Chính sách bảo mật</span>
+          </span>
+        </motion.label>
+
+        <motion.div variants={authItem} className="mt-2">
+          <button className={authPrimaryButtonClass} type="submit" disabled={isSubmitting}>
+            {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" aria-label="Đang tạo tài khoản" /> : 'Tạo tài khoản'}
+          </button>
+        </motion.div>
+      </form>
+
+      {serverError && <AuthError message={serverError} />}
+
+      <motion.p variants={authItem} className="mt-[clamp(16px,3vh,32px)] text-center text-[14px] text-brand-muted">
+        Đã có tài khoản?{' '}
+        <Link to="/login" className="font-semibold text-brand-accent underline underline-offset-4 decoration-brand-accent/30 hover:decoration-brand-accent">
+          Đăng nhập
+        </Link>
+      </motion.p>
+    </AuthLayout>
   );
 };
