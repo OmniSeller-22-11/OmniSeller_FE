@@ -1,5 +1,5 @@
-import React, { useMemo, useRef } from 'react';
-import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { motion, useAnimate, useInView, useReducedMotion } from 'motion/react';
 import { Sparkles } from 'lucide-react';
 import { AnimatedNumber } from './AnimatedNumber';
 import { CHANNELS, CHANNEL_ORDER, type ChannelKey } from './channels';
@@ -8,10 +8,46 @@ import { formatCount, formatMillions, formatVnd } from '../../utils/format';
 import { useDemoOrderFeed, type DemoOrderInput, type DemoTotals } from '../../hooks/useDemoOrderFeed';
 import { slotBoolean, slotNumber, slotString, useSlot } from '../../hooks/useSlot';
 import { EText } from '../site/Editable';
+import { LiveFeedList } from '../shared/LiveFeedList';
 import { HERO_ORDERS_DEFAULTS, HERO_ORDERS_META } from '../../config/sharedSlots';
 import { CHANNEL_OPTIONS } from '../../config/siteDefaults';
 
 const CONNECTOR_Y: Record<ChannelKey, number> = { shopee: 50, tiktok: 150, web: 250 };
+const ORDER_ROWS = 4;
+const PULSE_EASE = [0.22, 1, 0.36, 1] as const;
+
+interface ChannelNodeProps {
+  channel: ChannelKey;
+  count: number;
+  isActive: boolean;
+  pulseKey: number | null;
+}
+
+const ChannelNode: React.FC<ChannelNodeProps> = ({ channel, count, isActive, pulseKey }) => {
+  const [scope, animate] = useAnimate<HTMLLIElement>();
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (pulseKey === null || reduceMotion || !scope.current) return;
+    const controls = animate(scope.current, { scale: [1, 1.05, 1] }, { duration: 0.5, ease: PULSE_EASE });
+    return () => controls.stop();
+  }, [pulseKey, reduceMotion, animate, scope]);
+
+  return (
+    <li
+      ref={scope}
+      className={`flex-1 sm:flex-none rounded-[14px] border bg-white px-3 py-2.5 transition-colors duration-500 ${
+        isActive ? 'border-brand-ink' : 'border-brand-line'
+      }`}
+    >
+      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-brand-ink">
+        <span className={`w-2 h-2 rounded-full ${CHANNELS[channel].dotClass}`} aria-hidden="true" />
+        <span className="truncate">{CHANNELS[channel].label}</span>
+      </span>
+      <span className="mt-0.5 block text-[11px] text-brand-muted tabular-nums">{formatCount(count)} đơn</span>
+    </li>
+  );
+};
 
 interface PreviewStats {
   title: string;
@@ -30,10 +66,10 @@ interface PreviewBodyProps {
 const PreviewBody: React.FC<PreviewBodyProps> = ({ feed, stats, statsBind, ordersBind }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const isInView = useInView(rootRef, { margin: '-80px 0px' });
-  const reduceMotion = useReducedMotion();
   const { orders, counts, totals, latest } = useDemoOrderFeed({
     feed,
     isActive: isInView,
+    visible: ORDER_ROWS,
     initialCounts: stats.counts,
     initialTotals: stats.totals,
   });
@@ -44,22 +80,7 @@ const PreviewBody: React.FC<PreviewBodyProps> = ({ feed, stats, statsBind, order
       <ul className="flex sm:flex-col justify-between gap-2 sm:py-6" aria-label="Kênh bán hàng" {...statsBind}>
         {CHANNEL_ORDER.map((key) => {
           const isActive = active?.channel === key;
-          return (
-            <motion.li
-              key={isActive ? `${key}-${active?.key}` : key}
-              animate={isActive && !reduceMotion ? { scale: [1, 1.06, 1] } : { scale: 1 }}
-              transition={{ duration: 0.5 }}
-              className={`flex-1 sm:flex-none rounded-[14px] border bg-white px-3 py-2.5 transition-colors duration-300 ${
-                isActive ? 'border-brand-ink' : 'border-brand-line'
-              }`}
-            >
-              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-brand-ink">
-                <span className={`w-2 h-2 rounded-full ${CHANNELS[key].dotClass}`} aria-hidden="true" />
-                <span className="truncate">{CHANNELS[key].label}</span>
-              </span>
-              <span className="mt-0.5 block text-[11px] text-brand-muted tabular-nums">{formatCount(counts[key])} đơn</span>
-            </motion.li>
-          );
+          return <ChannelNode key={key} channel={key} count={counts[key]} isActive={isActive} pulseKey={isActive && active ? active.key : null} />;
         })}
       </ul>
 
@@ -99,49 +120,43 @@ const PreviewBody: React.FC<PreviewBodyProps> = ({ feed, stats, statsBind, order
           <dl className="grid grid-cols-3 gap-3 px-5 pb-4">
             <div>
               <dt className="text-[11px] text-brand-muted">Đơn hàng</dt>
-              <dd className="mt-0.5 font-display font-extrabold text-[20px] tabular-nums text-brand-ink">
+              <dd className="mt-0.5 font-display font-extrabold text-[20px] tabular-nums whitespace-nowrap text-brand-ink">
                 <AnimatedNumber value={totals.orders} from={Math.round(stats.totals.orders * 0.96)} format={formatCount} duration={0.8} />
               </dd>
             </div>
             <div>
               <dt className="text-[11px] text-brand-muted">Doanh thu</dt>
-              <dd className="mt-0.5 font-display font-extrabold text-[20px] tabular-nums text-brand-ink">
+              <dd className="mt-0.5 font-display font-extrabold text-[20px] tabular-nums whitespace-nowrap text-brand-ink">
                 <AnimatedNumber value={totals.gmv} from={stats.totals.gmv * 0.93} format={formatMillions} duration={0.8} />
               </dd>
             </div>
             <div>
               <dt className="text-[11px] text-brand-muted">Lãi ròng</dt>
-              <dd className="mt-0.5 font-display font-extrabold text-[20px] tabular-nums text-brand-accent">
+              <dd className="mt-0.5 font-display font-extrabold text-[20px] tabular-nums whitespace-nowrap text-brand-accent">
                 <AnimatedNumber value={totals.profit} from={stats.totals.profit * 0.87} format={formatMillions} duration={0.8} />
               </dd>
             </div>
           </dl>
         </div>
-        <ul className="border-t border-brand-line bg-brand-paper/60 px-3 py-2 min-h-[212px]" aria-live="off" {...ordersBind}>
-          <AnimatePresence initial={false}>
-            {orders.map((order) => (
-              <motion.li
-                key={order.id}
-                layout={!reduceMotion}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -14, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, transition: { duration: 0.15 } }}
-                transition={reduceMotion ? { duration: 0.4 } : { type: 'spring', stiffness: 420, damping: 34 }}
-                className="flex items-center gap-3 rounded-[12px] px-2.5 py-2"
-              >
-                <span className={`w-2 h-2 rounded-full shrink-0 ${CHANNELS[order.channel].dotClass}`} aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium text-brand-ink">{order.product}</span>
-                  <span className="block text-[11px] text-brand-muted">{CHANNELS[order.channel].label}</span>
-                </span>
-                <span className="text-right">
-                  <span className="block text-[13px] font-semibold tabular-nums text-brand-ink">{formatVnd(order.amount)}</span>
-                  <span className="block text-[11px] tabular-nums text-success">lãi {formatVnd(order.profit)}</span>
-                </span>
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
+        <LiveFeedList
+          items={orders}
+          bind={ordersBind}
+          className="h-[224px] border-t border-brand-line bg-brand-paper/60 px-3 py-2"
+          itemClassName="flex h-[52px] items-center gap-3 rounded-[12px] px-2.5"
+          renderItem={(order) => (
+            <>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${CHANNELS[order.channel].dotClass}`} aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-brand-ink">{order.product}</span>
+                <span className="block text-[11px] text-brand-muted">{CHANNELS[order.channel].label}</span>
+              </span>
+              <span className="text-right">
+                <span className="block text-[13px] font-semibold tabular-nums whitespace-nowrap text-brand-ink">{formatVnd(order.amount)}</span>
+                <span className="block text-[11px] tabular-nums whitespace-nowrap text-success">lãi {formatVnd(order.profit)}</span>
+              </span>
+            </>
+          )}
+        />
       </div>
     </div>
   );

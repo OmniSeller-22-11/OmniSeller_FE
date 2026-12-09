@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
+import { useInView } from 'motion/react';
 import { BadgePercent, Megaphone, PackageOpen, RefreshCw, ShoppingBag, Sparkles, type LucideIcon } from 'lucide-react';
 import { slotString, useSlot } from '../../hooks/useSlot';
 import { EText } from '../site/Editable';
+import { LiveFeedList } from '../shared/LiveFeedList';
 
 type ActivityType = 'order' | 'stock' | 'ai' | 'price' | 'ads' | 'sync';
 
@@ -42,7 +43,6 @@ function toType(value: string): ActivityType {
 export const ActivityTicker: React.FC = () => {
   const ref = useRef<HTMLDivElement>(null);
   const isInView = useInView(ref, { margin: '-60px 0px' });
-  const reduceMotion = useReducedMotion();
   const slot = useSlot(
     'features.activity',
     {
@@ -116,33 +116,27 @@ export const ActivityTicker: React.FC = () => {
           <span className="relative w-2.5 h-2.5 rounded-full bg-[#3DDC84]" />
         </span>
       </div>
-      <ul className="relative mt-4 flex flex-col gap-2 min-h-[300px]" aria-live="off">
-        <AnimatePresence initial={false}>
-          {list.map((item, index) => {
-            const { Icon, tone } = ACTIVITY_STYLE[item.type];
-            return (
-              <motion.li
-                key={item.id}
-                layout={!reduceMotion}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -16, scale: 0.97 }}
-                animate={{ opacity: index === VISIBLE - 1 ? 0.55 : 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, transition: { duration: 0.2 } }}
-                transition={reduceMotion ? { duration: 0.4 } : { type: 'spring', stiffness: 380, damping: 32 }}
-                className="flex items-start gap-3 rounded-[16px] bg-white/[0.07] border border-white/10 px-3.5 py-3"
-              >
-                <span className={`flex w-9 h-9 shrink-0 items-center justify-center rounded-full ${tone}`}>
-                  <Icon className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-medium leading-snug">{item.title}</span>
-                  <span className="mt-0.5 block text-[12px] opacity-60">{item.meta}</span>
-                </span>
-                <span className="shrink-0 pt-0.5 text-[11px] opacity-50 tabular-nums">{TIME_LABELS[index] ?? ''}</span>
-              </motion.li>
-            );
-          })}
-        </AnimatePresence>
-      </ul>
+      <LiveFeedList
+        items={list}
+        fadeBottom
+        className="mt-4 flex h-[300px] flex-col gap-2"
+        itemClassName="flex shrink-0 items-start gap-3 rounded-[16px] bg-white/[0.07] border border-white/10 px-3.5 py-3"
+        renderItem={(item, index) => {
+          const { Icon, tone } = ACTIVITY_STYLE[item.type];
+          return (
+            <>
+              <span className={`flex w-9 h-9 shrink-0 items-center justify-center rounded-full ${tone}`}>
+                <Icon className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-medium leading-snug">{item.title}</span>
+                <span className="mt-0.5 block text-[12px] opacity-60">{item.meta}</span>
+              </span>
+              <span className="w-[72px] shrink-0 whitespace-nowrap pt-0.5 text-right text-[11px] opacity-50">{TIME_LABELS[index] ?? ''}</span>
+            </>
+          );
+        }}
+      />
       <p className="relative mt-3 text-right text-[11px] opacity-50">Số liệu minh hoạ</p>
     </div>
   );

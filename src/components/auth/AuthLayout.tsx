@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion, type Variants } from 'motion/react';
+import { motion, useReducedMotion, type Variants } from 'motion/react';
 import { ChevronLeft } from 'lucide-react';
 import { Logo } from '../brand/Logo';
 import { SocialLinks } from '../brand/SocialLinks';
@@ -12,6 +12,7 @@ import { useSiteRender } from '../../contexts/SiteContentContext';
 import { formatVnd } from '../../utils/format';
 import { toDemoOrders } from '../landing/demoOrders';
 import { EBox, EText } from '../site/Editable';
+import { LiveFeedList } from '../shared/LiveFeedList';
 import { CONTACT_DEFAULTS, CONTACT_META, HERO_ORDERS_DEFAULTS, HERO_ORDERS_META } from '../../config/sharedSlots';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -27,7 +28,6 @@ export const authItem: Variants = {
 };
 
 const OrderFeedBody: React.FC<{ feed: ReturnType<typeof toDemoOrders>; caption: string }> = ({ feed, caption }) => {
-  const reduceMotion = useReducedMotion();
   const { orders } = useDemoOrderFeed({ feed, isActive: true, visible: 3, intervalMs: 2600 });
   return (
     <div className="rounded-[22px] bg-brand-paper text-brand-ink p-3 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.8)]">
@@ -35,31 +35,24 @@ const OrderFeedBody: React.FC<{ feed: ReturnType<typeof toDemoOrders>; caption: 
         <span className="font-semibold">Đơn mới, tất cả kênh</span>
         <span className="text-brand-muted">{caption}</span>
       </p>
-      <ul className="min-h-[168px] [@media(max-height:760px)]:min-h-0 [@media(max-height:760px)]:max-h-[118px] overflow-hidden">
-        <AnimatePresence initial={false}>
-          {orders.map((order) => (
-            <motion.li
-              key={order.id}
-              layout={!reduceMotion}
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, transition: { duration: 0.15 } }}
-              transition={reduceMotion ? { duration: 0.4 } : { type: 'spring', stiffness: 420, damping: 34 }}
-              className="flex items-center gap-3 rounded-[14px] bg-white px-3 py-2.5 mb-1.5 last:mb-0"
-            >
-              <span className={`w-2 h-2 rounded-full shrink-0 ${CHANNELS[order.channel].dotClass}`} aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium">{order.product}</span>
-                <span className="block text-[11px] text-brand-muted">{CHANNELS[order.channel].label}</span>
-              </span>
-              <span className="text-right">
-                <span className="block text-[13px] font-semibold tabular-nums">{formatVnd(order.amount)}</span>
-                <span className="block text-[11px] tabular-nums text-success">lãi {formatVnd(order.profit)}</span>
-              </span>
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
+      <LiveFeedList
+        items={orders}
+        className="flex h-[180px] flex-col gap-1.5 [@media(max-height:760px)]:h-[118px]"
+        itemClassName="flex h-[56px] shrink-0 items-center gap-3 rounded-[14px] bg-white px-3"
+        renderItem={(order) => (
+          <>
+            <span className={`w-2 h-2 rounded-full shrink-0 ${CHANNELS[order.channel].dotClass}`} aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium">{order.product}</span>
+              <span className="block text-[11px] text-brand-muted">{CHANNELS[order.channel].label}</span>
+            </span>
+            <span className="text-right">
+              <span className="block text-[13px] font-semibold tabular-nums whitespace-nowrap">{formatVnd(order.amount)}</span>
+              <span className="block text-[11px] tabular-nums whitespace-nowrap text-success">lãi {formatVnd(order.profit)}</span>
+            </span>
+          </>
+        )}
+      />
     </div>
   );
 };

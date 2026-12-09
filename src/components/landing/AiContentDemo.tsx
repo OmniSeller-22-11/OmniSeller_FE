@@ -105,72 +105,82 @@ export const AiContentDemo: React.FC = () => {
         {AFTER}
       </p>
 
-      <div className="mt-5 min-h-[150px]">
-        <AnimatePresence mode="wait">
-          {showPanel && (
-            <motion.div
-              key="panel"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.3 }}
-              className="rounded-[18px] bg-brand-ink text-brand-paper p-4"
-            >
-              <p className="flex items-center gap-2 text-[13px] font-semibold">
-                <Sparkles className="w-4 h-4 text-brand-kraft" aria-hidden="true" />
-                {slotString(slot.data, 'assistant')}
-              </p>
-              {phase === 'thinking' ? (
-                <p className="mt-2 flex gap-1" aria-label="Đang phân tích">
-                  {[0, 1, 2].map((dot) => (
-                    <motion.span
-                      key={dot}
-                      className="w-1.5 h-1.5 rounded-full bg-brand-paper/70"
-                      animate={{ opacity: [0.3, 1, 0.3] }}
-                      transition={{ duration: 0.9, repeat: Infinity, delay: dot * 0.15 }}
-                    />
-                  ))}
+      <div className="mt-5 grid min-h-[150px]">
+        <div aria-hidden="true" className="invisible col-start-1 row-start-1 p-4">
+          <p className="flex items-center gap-2 text-[13px] font-semibold">
+            <span className="w-4 h-4" />
+            {slotString(slot.data, 'assistant')}
+          </p>
+          <p className="mt-2 text-[14px] leading-[1.6]">{ANSWER}</p>
+          <span className="mt-3 block h-9" />
+        </div>
+        <div className="col-start-1 row-start-1">
+          <AnimatePresence mode="wait">
+            {showPanel && (
+              <motion.div
+                key="panel"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.3 }}
+                className="rounded-[18px] bg-brand-ink text-brand-paper p-4"
+              >
+                <p className="flex items-center gap-2 text-[13px] font-semibold">
+                  <Sparkles className="w-4 h-4 text-brand-kraft" aria-hidden="true" />
+                  {slotString(slot.data, 'assistant')}
                 </p>
-              ) : (
-                <>
-                  <p className="mt-2 text-[14px] leading-[1.6] text-brand-paper/90">{ANSWER.slice(0, typed)}</p>
-                  {isTypingDone && (
-                    <motion.button
-                      type="button"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      onClick={() => setPhase('applied')}
-                      className="mt-3 h-9 px-4 rounded-full bg-brand-paper text-brand-ink text-[13px] font-semibold hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-paper"
-                    >
-                      Thay vào mô tả
-                    </motion.button>
-                  )}
-                </>
-              )}
-            </motion.div>
-          )}
-          {phase === 'applied' && (
-            <motion.p
-              key="applied"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-[18px] border border-[#BFE3CC] bg-success-container px-4 py-3 text-[14px] text-success"
-              role="status"
-            >
-              Đã thay. Mô tả không còn cụm từ dễ bị từ chối duyệt.
-            </motion.p>
-          )}
-          {phase === 'idle' && (
-            <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[14px] text-brand-muted">
-              Bôi đen một đoạn bất kỳ để hỏi trợ lý.
-            </motion.p>
-          )}
-          {phase === 'selected' && (
-            <motion.p key="selected" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[14px] text-brand-muted">
-              Đang gửi đoạn đã chọn cho trợ lý…
-            </motion.p>
-          )}
-        </AnimatePresence>
+                {phase === 'thinking' ? (
+                  <p className="mt-2 flex gap-1" aria-label="Đang phân tích">
+                    {[0, 1, 2].map((dot) => (
+                      <motion.span
+                        key={dot}
+                        className="w-1.5 h-1.5 rounded-full bg-brand-paper/70"
+                        animate={{ opacity: [0.3, 1, 0.3] }}
+                        transition={{ duration: 0.9, repeat: Infinity, delay: dot * 0.15 }}
+                      />
+                    ))}
+                  </p>
+                ) : (
+                  <>
+                    <p className="mt-2 text-[14px] leading-[1.6] text-brand-paper/90">{ANSWER.slice(0, typed)}</p>
+                    {isTypingDone && (
+                      <motion.button
+                        type="button"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        onClick={() => setPhase('applied')}
+                        className="mt-3 h-9 px-4 rounded-full bg-brand-paper text-brand-ink text-[13px] font-semibold hover:bg-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-paper"
+                      >
+                        Thay vào mô tả
+                      </motion.button>
+                    )}
+                  </>
+                )}
+              </motion.div>
+            )}
+            {phase === 'applied' && (
+              <motion.p
+                key="applied"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-[18px] border border-[#BFE3CC] bg-success-container px-4 py-3 text-[14px] text-success"
+                role="status"
+              >
+                Đã thay. Mô tả không còn cụm từ dễ bị từ chối duyệt.
+              </motion.p>
+            )}
+            {phase === 'idle' && (
+              <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[14px] text-brand-muted">
+                Bôi đen một đoạn bất kỳ để hỏi trợ lý.
+              </motion.p>
+            )}
+            {phase === 'selected' && (
+              <motion.p key="selected" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[14px] text-brand-muted">
+                Đang gửi đoạn đã chọn cho trợ lý…
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   );
