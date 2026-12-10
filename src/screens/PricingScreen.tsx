@@ -4,50 +4,117 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
 import { costProfileApi, type CostProfileDto } from '../api/costProfileApi';
 import { productApi, type ProductDto } from '../api/productApi';
-import { Button, EmptyState, MoneyInput, PageContainer, PageHeader, SectionCard, Skeleton, StatStrip } from '../components/ui';
+import type { FeeType, PricingRequest, PricingResponseDto } from '../api/pricingApi';
+import type { AiPriceInputs } from '../api/aiApi';
+import { Button, EmptyState, Field, MoneyInput, PageContainer, PageHeader, SectionCard, Skeleton, StatStrip, fieldClass } from '../components/ui';
 import { formatVnd } from '../utils/format';
-import { useAiPageContext, type AiApplyTarget } from '../contexts/AiAssistantContext';
+import { useAiAssistant, useAiPageContext, type AiApplyTarget } from '../contexts/AiAssistantContext';
+import { usePricingCalculator } from '../hooks/usePricingCalculator';
 
-interface Breakdown {
-  price: number;
-  fee: number;
-  shipping: number;
-  ads: number;
-  other: number;
-  net: number;
-  margin: number;
-  breakeven: number;
+const DEFAULT_TARGET_MARGIN = 10;
+const PRICE_QUESTION = 'Giá này đã ổn chưa, nên đặt bao nhiêu?';
+
+const FEE_LABELS: Record<FeeType, string> = {
+  commission: 'Phí hoa hồng',
+  payment: 'Phí thanh toán',
+  service: 'Phí dịch vụ',
+  tax_vat: 'Thuế GTGT',
+  tax_pit: 'Thuế TNCN',
+};
+
+interface Overrides {
+  price?: number;
+  cost?: number;
+  shipping?: number;
+  ads?: number;
+  target?: number;
 }
 
-function breakdown(profile: CostProfileDto, product: ProductDto | undefined, priceOverride?: number): Breakdown | null {
-  if (!product) return null;
-  const basePrice = product.price;
-  const baseFee = (basePrice * profile.platformFeePct) / 100;
-  const other = Math.max(0, basePrice - baseFee - profile.shippingCost - profile.adCostPerOrder - profile.netProfit);
-  const price = priceOverride ?? basePrice;
-  const fee = (price * profile.platformFeePct) / 100;
-  const net = price - fee - profile.shippingCost - profile.adCostPerOrder - other;
-  const breakeven = (profile.shippingCost + profile.adCostPerOrder + other) / Math.max(0.01, 1 - profile.platformFeePct / 100);
-  return { price, fee, shipping: profile.shippingCost, ads: profile.adCostPerOrder, other, net, margin: price > 0 ? (net / price) * 100 : 0, breakeven };
+interface Inputs {
+  price: number | undefined;
+  cost: number | undefined;
+  shipping: number;
+  ads: number;
+  target: number;
+}
+
+interface Row {
+  key: string;
+  label: string;
+  value: number;
+  kind: 'start' | 'cost' | 'subtotal' | 'result';
+}
+
+interface Warning {
+  key: string;
+  tone: 'critical' | 'warning';
+  text: string;
 }
 
 function marginTone(margin: number) {
-  if (margin < 0) return { text: 'text-brand-accent', chip: 'bg-error-container text-on-error-container', label: 'Đang lỗ' };
-  if (margin < 15) return { text: 'text-warning', chip: 'bg-warning-container text-warning', label: 'Lãi mỏng' };
-  return { text: 'text-success', chip: 'bg-success-container text-success', label: 'Lãi tốt' };
+  if (margin < 0) return { chip: 'bg-error-container text-on-error-container' };
+  if (margin < 15) return { chip: 'bg-warning-container text-warning' };
+  return { chip: 'bg-success-container text-success' };
 }
 
-const pct = (value: number) => `${value.toFixed(1).replace('.', ',')}%`;
+const pct = (value: number) => `${Number(value).toFixed(1).replace('.', ',').replace(/,0$/, '')}%`;
+const roas = (value: number | null) => (value === null ? 'Chưa tính được' : Number(value).toFixed(2).replace('.', ','));
+
+function toRequest(shopId: string, inputs: Inputs): PricingRequest | null {
+  if (!inputs.price || inputs.price <= 0 || inputs.cost === undefined) return null;
+  return {
+    shopId,
+    price: inputs.price,
+    costOfGoods: inputs.cost,
+    shippingCost: inputs.shipping,
+    adCostPerOrder: inputs.ads,
+    targetMarginPct: inputs.target,
+  };
+}
+
+function rowsOf(result: PricingResponseDto): Row[] {
+  const b = result.breakdown;
+  const rows: Row[] = [{ key: 'price', label: 'Giá bán', value: b.price, kind: 'start' }];
+  b.fees.forEach((fee, index) => {
+    const rate = Number(fee.ratePct) > 0 ? ` ${pct(Number(fee.ratePct))}` : '';
+    rows.push({ key: `fee-${fee.type}-${index}`, label: `${FEE_LABELS[fee.type] ?? fee.type}${rate}`, value: -fee.amount, kind: 'cost' });
+  });
+  rows.push({ key: 'cogs', label: 'Giá vốn', value: -b.costOfGoods, kind: 'cost' });
+  if (b.shippingCost > 0) rows.push({ key: 'shipping', label: 'Vận chuyển shop trả', value: -b.shippingCost, kind: 'cost' });
+  if (b.packagingCost > 0) rows.push({ key: 'packaging', label: 'Đóng gói', value: -b.packagingCost, kind: 'cost' });
+  if (b.shopVoucher > 0) rows.push({ key: 'voucher', label: 'Voucher shop', value: -b.shopVoucher, kind: 'cost' });
+  rows.push({ key: 'cm', label: `Lãi trước quảng cáo · ${pct(b.contributionMarginPct)}`, value: b.contributionMargin, kind: 'subtotal' });
+  if (b.adCostPerOrder > 0) rows.push({ key: 'ads', label: 'Quảng cáo mỗi đơn', value: -b.adCostPerOrder, kind: 'cost' });
+  return rows;
+}
+
+function warningsOf(result: PricingResponseDto, target: number): Warning[] {
+  const b = result.breakdown;
+  const warnings: Warning[] = [];
+  if (b.contributionMargin <= 0) {
+    warnings.push({ key: 'below', tone: 'critical', text: `Giá đang dưới hoà vốn, mỗi đơn lỗ ${formatVnd(Math.abs(b.contributionMargin))} trước quảng cáo.` });
+  } else if (b.profitAfterAds < 0) {
+    warnings.push({ key: 'ads', tone: 'critical', text: `Chi phí quảng cáo làm mỗi đơn lỗ ${formatVnd(Math.abs(b.profitAfterAds))}.` });
+  } else if (Number(b.profitAfterAdsPct) < target) {
+    warnings.push({ key: 'thin', tone: 'warning', text: `Biên sau quảng cáo ${pct(b.profitAfterAdsPct)}, thấp hơn mục tiêu ${pct(target)}.` });
+  }
+  if (result.missingFeeTypes.length > 0) {
+    const names = result.missingFeeTypes.map((type) => FEE_LABELS[type]?.toLowerCase() ?? type).join(', ');
+    warnings.push({ key: 'fees', tone: 'warning', text: `Bảng phí chưa có ${names}, lãi thực tế có thể thấp hơn số đang hiện.` });
+  }
+  return warnings;
+}
 
 export const PricingScreen: React.FC = () => {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const { workspace } = useAuth();
+  const assistant = useAiAssistant();
   const [profiles, setProfiles] = useState<CostProfileDto[]>([]);
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [trialPrice, setTrialPrice] = useState<number | undefined>(undefined);
+  const [overrides, setOverrides] = useState<Overrides>({});
 
   useEffect(() => {
     if (!workspace) return;
@@ -61,13 +128,35 @@ export const PricingScreen: React.FC = () => {
   const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
   const sorted = useMemo(() => [...profiles].sort((a, b) => a.netMarginPct - b.netMarginPct), [profiles]);
   const selected = sorted.find((profile) => profile.id === selectedId) ?? sorted[0] ?? null;
+  const product = selected ? productById.get(selected.productId) : undefined;
 
   useEffect(() => {
-    setTrialPrice(undefined);
+    setOverrides({});
   }, [selected?.id]);
 
+  const saved: Inputs = {
+    price: product?.price,
+    cost: product?.costOfGoods ?? undefined,
+    shipping: selected?.shippingCost ?? 0,
+    ads: selected?.adCostPerOrder ?? 0,
+    target: DEFAULT_TARGET_MARGIN,
+  };
+  const inputs: Inputs = {
+    price: overrides.price ?? saved.price,
+    cost: overrides.cost ?? saved.cost,
+    shipping: overrides.shipping ?? saved.shipping,
+    ads: overrides.ads ?? saved.ads,
+    target: overrides.target ?? saved.target,
+  };
+  const dirty = Object.values(overrides).some((value) => value !== undefined);
+
+  const trialRequest = selected ? toRequest(selected.shopId, inputs) : null;
+  const savedRequest = selected && dirty ? toRequest(selected.shopId, { ...saved, target: inputs.target }) : null;
+  const trial = usePricingCalculator(trialRequest);
+  const baseline = usePricingCalculator(savedRequest);
+
   const priceRef = useRef<number | undefined>(undefined);
-  priceRef.current = trialPrice ?? productById.get(selected?.productId ?? '')?.price;
+  priceRef.current = inputs.price;
   const aiTargets = useMemo<Record<string, AiApplyTarget>>(
     () => ({
       'product.price': {
@@ -75,12 +164,30 @@ export const PricingScreen: React.FC = () => {
         read: () => (priceRef.current ? String(priceRef.current) : ''),
         write: (value) => {
           const price = Number(value.replace(/[^\d]/g, ''));
-          setTrialPrice(price > 0 ? price : undefined);
+          setOverrides((current) => ({ ...current, price: price > 0 ? price : undefined }));
         },
       },
     }),
     [],
   );
+  const priceInputsKey = dirty ? JSON.stringify([inputs.price, inputs.cost, inputs.shipping, inputs.ads, inputs.target]) : '';
+  const priceInputs = useMemo<AiPriceInputs | undefined>(() => {
+    if (!priceInputsKey) return undefined;
+    const [price, costOfGoods, shippingCost, adCostPerOrder, targetMarginPct] = JSON.parse(priceInputsKey) as [
+      number | null,
+      number | null,
+      number,
+      number,
+      number,
+    ];
+    return {
+      price: price ?? undefined,
+      costOfGoods: costOfGoods ?? undefined,
+      shippingCost,
+      adCostPerOrder,
+      targetMarginPct,
+    };
+  }, [priceInputsKey]);
   useAiPageContext({
     screen: 'pricing',
     label: selected ? `${selected.productName} • ${selected.shopName}` : undefined,
@@ -88,37 +195,39 @@ export const PricingScreen: React.FC = () => {
     shopId: selected?.shopId,
     template: 'price_advice',
     targets: aiTargets,
+    priceInputs,
   });
+
+  const setOverride = (key: keyof Overrides) => (value: number | undefined) =>
+    setOverrides((current) => ({ ...current, [key]: value }));
+
+  const askAi = () => {
+    assistant.openAssistant(false);
+    void assistant.ask(PRICE_QUESTION, 'price_advice');
+  };
 
   const losing = profiles.filter((profile) => profile.netProfit < 0).length;
   const avgMargin = profiles.length > 0 ? profiles.reduce((sum, profile) => sum + Number(profile.netMarginPct), 0) / profiles.length : 0;
   const avgNet = profiles.length > 0 ? profiles.reduce((sum, profile) => sum + profile.netProfit, 0) / profiles.length : 0;
 
-  const base = selected ? breakdown(selected, productById.get(selected.productId)) : null;
-  const trial = selected && trialPrice !== undefined ? breakdown(selected, productById.get(selected.productId), trialPrice) : null;
-  const view = trial ?? base;
-
-  const rows = view
-    ? [
-        { label: 'Giá bán', value: view.price, kind: 'start' as const },
-        { label: `Phí sàn ${pct(selected?.platformFeePct ?? 0)}`, value: -view.fee, kind: 'cost' as const },
-        { label: 'Vận chuyển', value: -view.shipping, kind: 'cost' as const },
-        { label: 'Quảng cáo mỗi đơn', value: -view.ads, kind: 'cost' as const },
-        { label: 'Giá vốn và chi phí khác', value: -view.other, kind: 'cost' as const },
-      ]
-    : [];
+  const result = trial.result;
+  const rows = result ? rowsOf(result) : [];
+  const warnings = result ? warningsOf(result, inputs.target) : [];
+  const net = result?.breakdown.profitAfterAds ?? 0;
+  const delta = result && baseline.result && dirty ? result.breakdown.profitAfterAds - baseline.result.breakdown.profitAfterAds : null;
+  const stale = trial.loading && result !== null;
 
   return (
     <PageContainer>
       <PageHeader
         title="Lợi nhuận P&L"
-        description="Biết chính xác mỗi đơn còn lãi bao nhiêu sau phí sàn, vận chuyển và quảng cáo. Thử đổi giá để thấy lãi thay đổi ngay."
+        description="Biết chính xác mỗi đơn còn lãi bao nhiêu sau từng loại phí sàn, thuế, vận chuyển và quảng cáo. Đổi giá hoặc chi phí để thấy lãi thay đổi ngay."
       />
 
       {loading ? (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-          <Skeleton variant="rectangular" className="xl:col-span-7 h-[420px] rounded-[22px]" />
-          <Skeleton variant="rectangular" className="xl:col-span-5 h-[420px] rounded-[22px]" />
+          <Skeleton variant="rectangular" className="xl:col-span-6 h-[420px] rounded-[22px]" />
+          <Skeleton variant="rectangular" className="xl:col-span-6 h-[420px] rounded-[22px]" />
         </div>
       ) : profiles.length === 0 ? (
         <div className="rounded-[22px] bg-white border border-brand-line">
@@ -140,7 +249,7 @@ export const PricingScreen: React.FC = () => {
           />
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 items-start">
-            <SectionCard className="xl:col-span-7" title="Theo sản phẩm" description="Sắp xếp từ lãi thấp nhất. Chọn một dòng để xem chi tiết." bodyClassName="pb-2">
+            <SectionCard className="xl:col-span-5" title="Theo sản phẩm" description="Sắp xếp từ lãi thấp nhất. Chọn một dòng để tính chi tiết." bodyClassName="pb-2">
               <ul className="flex flex-col">
                 {sorted.map((profile) => {
                   const tone = marginTone(Number(profile.netMarginPct));
@@ -165,7 +274,7 @@ export const PricingScreen: React.FC = () => {
                           <span className={`block text-[14px] font-semibold tabular-nums ${profile.netProfit < 0 ? 'text-brand-accent' : 'text-brand-ink'}`}>{formatVnd(profile.netProfit)}</span>
                           <span className="block text-[12px] text-brand-muted">mỗi đơn</span>
                         </span>
-                        <span className={`hidden sm:inline-flex shrink-0 w-[92px] justify-center h-7 rounded-full text-[12px] font-semibold items-center tabular-nums ${tone.chip}`}>
+                        <span className={`hidden sm:inline-flex shrink-0 w-[84px] justify-center h-7 rounded-full text-[12px] font-semibold items-center tabular-nums ${tone.chip}`}>
                           {pct(Number(profile.netMarginPct))}
                         </span>
                       </button>
@@ -176,87 +285,173 @@ export const PricingScreen: React.FC = () => {
             </SectionCard>
 
             {selected && (
-              <section className="xl:col-span-5 xl:sticky xl:top-24 rounded-[24px] bg-white border border-brand-line overflow-hidden shadow-[0_16px_36px_-30px_rgba(20,20,20,0.4)]">
-                <header className="px-5 sm:px-6 pt-5 pb-4 border-b border-brand-line">
-                  <p className="text-[13px] text-brand-muted">{selected.shopName}</p>
-                  <h2 className="font-display text-[19px] leading-[26px] font-bold tracking-[-0.015em] text-brand-ink">{selected.productName}</h2>
+              <section
+                aria-label="Máy tính lãi"
+                className="xl:col-span-7 xl:sticky xl:top-24 rounded-[24px] bg-white border border-brand-line overflow-hidden shadow-[0_16px_36px_-30px_rgba(20,20,20,0.4)]"
+              >
+                <header className="px-5 sm:px-6 pt-5 pb-4 border-b border-brand-line flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-[13px] text-brand-muted">{selected.shopName}</p>
+                    <h2 className="font-display text-[19px] leading-[26px] font-bold tracking-[-0.015em] text-brand-ink truncate">{selected.productName}</h2>
+                  </div>
+                  <Button variant="outline" onClick={askAi} leftIcon={<span className="material-symbols-outlined text-[19px]">auto_awesome</span>}>
+                    Hỏi AI về giá này
+                  </Button>
                 </header>
-                {view ? (
+
+                <div className="px-5 sm:px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-4 border-b border-brand-line">
+                  <Field label="Giá bán">
+                    {({ id }) => <MoneyInput id={id} value={inputs.price} onValueChange={setOverride('price')} />}
+                  </Field>
+                  <Field label="Giá vốn" error={inputs.cost === undefined ? 'Nhập giá vốn để tính lãi' : null}>
+                    {({ id, describedBy, invalid }) => (
+                      <MoneyInput id={id} aria-describedby={describedBy} invalid={invalid} value={inputs.cost} onValueChange={setOverride('cost')} />
+                    )}
+                  </Field>
+                  <Field label="Vận chuyển shop trả mỗi đơn">
+                    {({ id }) => <MoneyInput id={id} value={inputs.shipping} onValueChange={(value) => setOverride('shipping')(value ?? 0)} />}
+                  </Field>
+                  <Field label="Quảng cáo mỗi đơn">
+                    {({ id }) => <MoneyInput id={id} value={inputs.ads} onValueChange={(value) => setOverride('ads')(value ?? 0)} />}
+                  </Field>
+                  <Field label="Biên lãi mục tiêu sau quảng cáo">
+                    {({ id }) => (
+                      <div className="relative">
+                        <input
+                          id={id}
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          max={90}
+                          step={1}
+                          value={inputs.target}
+                          onChange={(event) => {
+                            const value = Number(event.target.value);
+                            setOverride('target')(Number.isFinite(value) ? Math.min(90, Math.max(0, value)) : undefined);
+                          }}
+                          className={fieldClass(false, 'h-11 pl-3.5 pr-9 tabular-nums')}
+                        />
+                        <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[14px] text-brand-muted">%</span>
+                      </div>
+                    )}
+                  </Field>
+                  <div className="flex items-end">
+                    {dirty && (
+                      <Button variant="ghost" onClick={() => setOverrides({})}>
+                        Về số đã lưu
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {trial.error ? (
+                  <p role="alert" className="px-5 sm:px-6 py-6 text-[14px] text-error">
+                    {trial.error}
+                  </p>
+                ) : !trialRequest ? (
+                  <p className="px-5 sm:px-6 py-6 text-[14px] text-brand-muted">Nhập giá bán và giá vốn để xem lãi từng đơn.</p>
+                ) : !result ? (
                   <div className="px-5 sm:px-6 py-5">
+                    <Skeleton variant="rectangular" className="h-[260px] rounded-[18px]" />
+                  </div>
+                ) : (
+                  <div className={`px-5 sm:px-6 py-5 transition-opacity ${stale ? 'opacity-70' : ''}`} aria-busy={trial.loading}>
                     <ul className="flex flex-col gap-2.5">
                       {rows.map((row) => {
-                        const width = view.price > 0 ? Math.min(100, (Math.abs(row.value) / view.price) * 100) : 0;
+                        const width = result.breakdown.price > 0 ? Math.min(100, (Math.abs(row.value) / result.breakdown.price) * 100) : 0;
+                        const strong = row.kind === 'start' || row.kind === 'subtotal';
                         return (
-                          <li key={row.label}>
+                          <li key={row.key} className={row.kind === 'subtotal' ? 'pt-2.5 border-t border-dashed border-brand-line' : undefined}>
                             <div className="flex items-baseline justify-between text-[14px]">
-                              <span className={row.kind === 'start' ? 'font-semibold text-brand-ink' : 'text-brand-muted'}>{row.label}</span>
-                              <span className={`tabular-nums ${row.kind === 'start' ? 'font-semibold text-brand-ink' : 'text-brand-ink'}`}>
-                                {row.kind === 'cost' ? `−${formatVnd(Math.round(Math.abs(row.value)))}` : formatVnd(Math.round(row.value))}
+                              <span className={strong ? 'font-semibold text-brand-ink' : 'text-brand-muted'}>{row.label}</span>
+                              <span className={`tabular-nums ${strong ? 'font-semibold' : ''} ${row.value < 0 && row.kind === 'subtotal' ? 'text-brand-accent' : 'text-brand-ink'}`}>
+                                {row.kind === 'cost' ? `−${formatVnd(Math.abs(row.value))}` : formatVnd(row.value)}
                               </span>
                             </div>
-                            <div className="mt-1.5 h-2 rounded-full bg-brand-paper overflow-hidden">
-                              <motion.div
-                                className={`h-full rounded-full ${row.kind === 'start' ? 'bg-brand-ink' : 'bg-brand-kraft'}`}
-                                animate={{ width: `${Math.max(width, 1)}%` }}
-                                transition={{ duration: reduceMotion ? 0 : 0.35 }}
-                              />
-                            </div>
+                            {row.kind !== 'subtotal' && (
+                              <div className="mt-1.5 h-2 rounded-full bg-brand-paper overflow-hidden">
+                                <motion.div
+                                  className={`h-full rounded-full ${row.kind === 'start' ? 'bg-brand-ink' : 'bg-brand-kraft'}`}
+                                  animate={{ width: `${Math.max(width, 1)}%` }}
+                                  transition={{ duration: reduceMotion ? 0 : 0.3 }}
+                                />
+                              </div>
+                            )}
                           </li>
                         );
                       })}
                     </ul>
-                    <div className={`mt-5 rounded-[18px] px-4 py-4 ${view.net < 0 ? 'bg-error-container/60' : 'bg-success-container/60'}`}>
+
+                    <div className={`mt-5 rounded-[18px] px-4 py-4 ${net < 0 ? 'bg-error-container/60' : 'bg-success-container/60'}`}>
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-[14px] font-semibold text-brand-ink">Lãi ròng mỗi đơn</span>
-                        <span className={`font-display text-[28px] font-extrabold tracking-[-0.03em] tabular-nums ${view.net < 0 ? 'text-brand-accent' : 'text-success'}`}>
-                          {formatVnd(Math.round(view.net))}
+                        <span className="text-[14px] font-semibold text-brand-ink">Lãi sau quảng cáo mỗi đơn</span>
+                        <span className={`font-display text-[28px] font-extrabold tracking-[-0.03em] tabular-nums ${net < 0 ? 'text-brand-accent' : 'text-success'}`}>
+                          {formatVnd(net)}
                         </span>
                       </div>
                       <p className="mt-1 text-[13px] text-brand-muted">
-                        Biên {pct(view.margin)}. Bán dưới <span className="font-semibold text-brand-ink">{formatVnd(Math.ceil(view.breakeven / 1000) * 1000)}</span> là bắt đầu lỗ.
+                        Biên {pct(result.breakdown.profitAfterAdsPct)}
+                        {delta !== null && delta !== 0 && (
+                          <>
+                            {' '}· so với số đã lưu, mỗi đơn {delta > 0 ? 'lãi thêm' : 'giảm'}{' '}
+                            <span className={`font-semibold ${delta > 0 ? 'text-success' : 'text-brand-accent'}`}>{formatVnd(Math.abs(delta))}</span>
+                          </>
+                        )}
                       </p>
                     </div>
-                    <div className="mt-5">
-                      <label htmlFor="trial-price" className="text-[14px] font-medium text-brand-ink">
-                        Thử bán với giá khác
-                      </label>
-                      <div className="mt-1.5 flex gap-2">
-                        <div className="flex-1">
-                          <MoneyInput id="trial-price" value={trialPrice ?? base?.price} onValueChange={setTrialPrice} />
-                        </div>
-                        {trialPrice !== undefined && (
-                          <Button variant="ghost" onClick={() => setTrialPrice(undefined)}>
-                            Về giá hiện tại
-                          </Button>
-                        )}
+
+                    <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 text-[14px]">
+                      <div>
+                        <dt className="text-brand-muted">Giá hoà vốn</dt>
+                        <dd className="mt-0.5 font-display text-[20px] font-bold tabular-nums text-brand-ink">
+                          {result.breakevenPrice === null ? 'Chưa tính được' : formatVnd(result.breakevenPrice)}
+                        </dd>
                       </div>
-                      {trial && base && (
-                        <p className="mt-2 text-[13px] text-brand-muted">
-                          So với giá hiện tại, mỗi đơn {trial.net >= base.net ? 'lãi thêm' : 'giảm'}{' '}
-                          <span className={`font-semibold ${trial.net >= base.net ? 'text-success' : 'text-brand-accent'}`}>{formatVnd(Math.round(Math.abs(trial.net - base.net)))}</span>.
-                        </p>
-                      )}
-                    </div>
+                      <div>
+                        <dt className="text-brand-muted">Giá đạt biên {pct(inputs.target)}</dt>
+                        <dd className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-display text-[20px] font-bold tabular-nums text-brand-ink">
+                            {result.priceForTargetMargin === null ? 'Chưa tính được' : formatVnd(result.priceForTargetMargin)}
+                          </span>
+                          {result.priceForTargetMargin !== null && result.priceForTargetMargin !== inputs.price && (
+                            <button
+                              type="button"
+                              onClick={() => setOverride('price')(result.priceForTargetMargin ?? undefined)}
+                              className="whitespace-nowrap text-[13px] font-semibold text-brand-ink underline underline-offset-4 decoration-brand-kraft hover:decoration-brand-ink cursor-pointer"
+                            >
+                              Thử giá này
+                            </button>
+                          )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-brand-muted">ROAS hoà vốn</dt>
+                        <dd className="mt-0.5 font-semibold tabular-nums text-brand-ink">{roas(result.breakdown.breakevenRoas)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-brand-muted">ROAS cho biên mục tiêu</dt>
+                        <dd className="mt-0.5 font-semibold tabular-nums text-brand-ink">{roas(result.targetRoas)}</dd>
+                      </div>
+                    </dl>
+
+                    {warnings.length > 0 && (
+                      <ul className="mt-5 flex flex-col gap-2" aria-label="Cảnh báo">
+                        {warnings.map((warning) => (
+                          <li
+                            key={warning.key}
+                            className={`flex gap-2.5 rounded-[14px] px-3.5 py-3 text-[13px] leading-[19px] ${
+                              warning.tone === 'critical' ? 'bg-error-container text-on-error-container' : 'bg-warning-container text-warning'
+                            }`}
+                          >
+                            <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
+                              {warning.tone === 'critical' ? 'error' : 'warning'}
+                            </span>
+                            <span>{warning.text}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                ) : (
-                  <dl className="px-5 sm:px-6 py-5 grid grid-cols-2 gap-4 text-[14px]">
-                    <div>
-                      <dt className="text-brand-muted">Lãi ròng mỗi đơn</dt>
-                      <dd className={`mt-0.5 font-display text-[22px] font-bold tabular-nums ${selected.netProfit < 0 ? 'text-brand-accent' : 'text-success'}`}>{formatVnd(selected.netProfit)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-brand-muted">Giá hòa vốn</dt>
-                      <dd className="mt-0.5 font-display text-[22px] font-bold tabular-nums text-brand-ink">{formatVnd(selected.breakevenPrice)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-brand-muted">Phí sàn</dt>
-                      <dd className="mt-0.5 font-semibold tabular-nums">{pct(selected.platformFeePct)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-brand-muted">Vận chuyển + quảng cáo</dt>
-                      <dd className="mt-0.5 font-semibold tabular-nums">{formatVnd(selected.shippingCost + selected.adCostPerOrder)}</dd>
-                    </div>
-                  </dl>
                 )}
               </section>
             )}

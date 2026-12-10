@@ -102,6 +102,15 @@ export interface AskAiRequest {
   userQuestion: string;
   template?: AiTemplate;
   screen?: string;
+  priceInputs?: AiPriceInputs;
+}
+
+export interface AiPriceInputs {
+  price?: number;
+  costOfGoods?: number;
+  shippingCost?: number;
+  adCostPerOrder?: number;
+  targetMarginPct?: number;
 }
 
 export const aiApi = {
