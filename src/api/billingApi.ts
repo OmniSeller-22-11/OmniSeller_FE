@@ -13,6 +13,8 @@ export interface PlanResponse {
   featureFlags: string[];
 }
 
+export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'expired' | 'cancelled';
+
 export interface SubscriptionResponse {
   id: string;
   planCode: string;
@@ -21,10 +23,51 @@ export interface SubscriptionResponse {
   billingCycle: string;
   currentPeriodStart: string;
   currentPeriodEnd: string;
-  status: string;
+  status: SubscriptionStatus;
   aiUsedCount: number;
   aiQuotaMonthly: number;
   aiQuotaResetDate: string;
+  pendingPlanCode: string | null;
+  pendingPlanName: string | null;
+  pendingBillingCycle: string | null;
+  graceUntil: string | null;
+}
+
+export type QuoteKind = 'pay' | 'schedule' | 'switch_now' | 'none';
+
+export interface PlanQuote {
+  kind: QuoteKind;
+  planId: number;
+  planCode: string;
+  planName: string;
+  billingCycle: string;
+  price: number;
+  credit: number;
+  amount: number;
+  bonusDays: number;
+  effectiveDate: string;
+  periodEnd: string | null;
+}
+
+export interface CheckoutResponse {
+  quote: PlanQuote;
+  orderCode: number | null;
+  checkoutUrl: string | null;
+  subscription: SubscriptionResponse;
+}
+
+export type PaymentStatus = 'pending' | 'paid' | 'cancelled' | 'expired' | 'failed';
+
+export interface PaymentOrderResponse {
+  orderCode: number;
+  status: PaymentStatus;
+  planCode: string;
+  planName: string;
+  billingCycle: string;
+  amount: number;
+  credit: number;
+  createdAt: string;
+  paidAt: string | null;
 }
 
 export const billingApi = {
@@ -34,6 +77,18 @@ export const billingApi = {
   getSubscription: (workspaceId: string) =>
     api.get<ApiResponse<SubscriptionResponse>>(`/workspaces/${workspaceId}/subscription`),
 
-  changePlan: (workspaceId: string, planId: number) =>
+  changeTrialPlan: (workspaceId: string, planId: number) =>
     api.put<ApiResponse<SubscriptionResponse>>(`/workspaces/${workspaceId}/subscription/change-plan`, { planId }),
+
+  quote: (workspaceId: string, planId: number, billingCycle = 'monthly') =>
+    api.get<ApiResponse<PlanQuote>>(`/workspaces/${workspaceId}/billing/quote`, { params: { planId, billingCycle } }),
+
+  checkout: (workspaceId: string, planId: number, billingCycle = 'monthly') =>
+    api.post<ApiResponse<CheckoutResponse>>(`/workspaces/${workspaceId}/billing/checkout`, { planId, billingCycle }),
+
+  cancelPendingChange: (workspaceId: string) =>
+    api.delete<ApiResponse<SubscriptionResponse>>(`/workspaces/${workspaceId}/billing/pending-change`),
+
+  getOrder: (workspaceId: string, orderCode: string | number) =>
+    api.get<ApiResponse<PaymentOrderResponse>>(`/workspaces/${workspaceId}/billing/orders/${orderCode}`),
 };

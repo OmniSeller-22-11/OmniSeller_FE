@@ -9,6 +9,19 @@ const api = axios.create({
 let accessTokenGetter: () => string | null = () => null;
 let accessTokenSetter: (token: string | null) => void = () => {};
 
+export interface FeatureLockDetail {
+  feature: string;
+  requiredPlan: string | null;
+  message: string;
+  method: string;
+}
+
+let featureLockHandler: (detail: FeatureLockDetail) => void = () => {};
+
+export function setFeatureLockHandler(handler: (detail: FeatureLockDetail) => void) {
+  featureLockHandler = handler;
+}
+
 export function setTokenAccessors(
   getter: () => string | null,
   setter: (token: string | null) => void
@@ -46,6 +59,16 @@ api.interceptors.response.use(
 
     // Don't intercept 401 from the refresh endpoint itself — let it fail
     // naturally to AuthContext's catch handler, preventing redirect loops
+    const body = error.response?.data;
+    if (error.response?.status === 403 && body?.error === 'FEATURE_LOCKED') {
+      featureLockHandler({
+        feature: body.data?.feature ?? '',
+        requiredPlan: body.data?.requiredPlan ?? null,
+        message: body.message ?? '',
+        method: (originalRequest?.method ?? 'get').toLowerCase(),
+      });
+    }
+
     if (error.response?.status === 401 && originalRequest.url?.includes('/auth/refresh')) {
       return Promise.reject(error);
     }

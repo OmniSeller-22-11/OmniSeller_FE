@@ -12,6 +12,7 @@ import { WorkspaceSignalsProvider, useWorkspaceSignals } from '../../contexts/Wo
 import { AiAssistantProvider, useAiAssistant } from '../../contexts/AiAssistantContext';
 import { AiSidePanel } from '../ai/AiSidePanel';
 import { AskAiFloatingButton } from '../ai/AskAiFloatingButton';
+import { BillingNotice } from '../billing/BillingNotice';
 
 function formatClock(date: Date): string {
   return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -164,6 +165,7 @@ const DashboardShell: React.FC = () => {
           }}
         />
         <main id="main" className="w-full pt-16 min-h-dvh">
+          {location.pathname !== '/settings/plans' && <BillingNotice subscription={subscription} onOpenPlans={() => go('/settings/plans')} />}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}

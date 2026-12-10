@@ -29,7 +29,7 @@ interface PlanGridProps {
 
 export const PlanGrid: React.FC<PlanGridProps> = ({ plans, currentCode, highlightCode, className = '', renderAction }) => {
   const currentIndex = currentCode ? PLAN_ORDER.indexOf(currentCode) : -1;
-  const ordered = [...plans].sort((a, b) => PLAN_ORDER.indexOf(a.code) - PLAN_ORDER.indexOf(b.code));
+  const ordered = plans.filter((plan) => PLAN_ORDER.includes(plan.code)).sort((a, b) => PLAN_ORDER.indexOf(a.code) - PLAN_ORDER.indexOf(b.code));
   return (
     <ul className={`grid gap-4 lg:grid-cols-3 ${className}`}>
       {ordered.map((plan) => {

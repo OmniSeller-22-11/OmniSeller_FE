@@ -25,12 +25,14 @@ import { ContentCheckScreen } from './screens/ContentCheckScreen';
 import { InviteAcceptScreen } from './screens/InviteAcceptScreen';
 import { ToastProvider } from './components/ui/Toast';
 import { SitePagesLayout } from './components/site/SitePagesLayout';
+import { FeatureLockProvider } from './contexts/FeatureLockContext';
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <ToastProvider>
+        <FeatureLockProvider>
         <div className="min-h-screen bg-surface text-on-surface selection:bg-primary-container selection:text-white">
           <Routes>
             <Route element={<SitePagesLayout />}>
@@ -64,6 +66,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>
+        </FeatureLockProvider>
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
