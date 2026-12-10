@@ -14,10 +14,12 @@ export interface OrderHeaderDto {
 }
 
 export interface ReportSummaryDto {
+  days: number;
   totalGmv: number;
   totalOrders: number;
   totalNetProfit: number;
-  avgRoas: number;
+  profitCoveragePct: number | null;
+  avgRoas: number | null;
 }
 
 export interface DailyBreakdownDto {
@@ -33,6 +35,10 @@ export interface ReportTotalsDto {
   aov: number;
   cancelledOrders: number;
   cancelledGmv: number;
+  profit: number;
+  itemRevenue: number;
+  costedRevenue: number;
+  profitCoveragePct: number | null;
 }
 
 export interface ReportChangeDto {
@@ -42,6 +48,7 @@ export interface ReportChangeDto {
   aovChange: number;
   ordersEffect: number;
   aovEffect: number;
+  profitChange: number;
 }
 
 export interface ReportChannelSliceDto {
@@ -51,6 +58,8 @@ export interface ReportChannelSliceDto {
   sharePct: number;
   previousGmv: number;
   gmvChange: number;
+  profit: number;
+  previousProfit: number;
 }
 
 export interface ReportSkuSliceDto {
@@ -63,6 +72,8 @@ export interface ReportSkuSliceDto {
   sharePct: number;
   previousGmv: number;
   gmvChange: number;
+  profit: number | null;
+  marginPct: number | null;
 }
 
 export interface ReportSkuRemainderDto {
@@ -79,6 +90,7 @@ export interface ReportDailyPointDto {
   orders: number;
   aov: number;
   cancelledOrders: number;
+  profit: number;
   current: boolean;
 }
 
@@ -104,6 +116,9 @@ export interface ReportBreakdownDto {
   channels: ReportChannelSliceDto[];
   skus: ReportSkuSliceDto[];
   remainder: ReportSkuRemainderDto;
+  lossSkus: ReportSkuSliceDto[];
+  lossSkuCount: number;
+  missingFeeTypes: string[];
   daily: ReportDailyPointDto[];
   anomalies: ReportAnomalyDto[];
 }

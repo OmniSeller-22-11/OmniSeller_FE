@@ -132,9 +132,9 @@ export const OverviewScreen: React.FC = () => {
   const recent7 = daily.slice(-7);
   const kpis = [
     {
-      label: 'Lợi nhuận 7 ngày',
+      label: 'Lãi sau phí 7 ngày',
       value: formatVndCompact(sum(recent7, 'netProfit')),
-      full: formatVnd(sum(recent7, 'netProfit')),
+      full: `${formatVnd(sum(recent7, 'netProfit'))}, đã trừ giá vốn và phí sàn, chưa trừ quảng cáo`,
       trend: trends.profit,
       spark: daily.map((d) => d.netProfit),
       color: 'var(--color-success)',
@@ -153,8 +153,8 @@ export const OverviewScreen: React.FC = () => {
     },
     {
       label: 'ROAS trung bình',
-      value: summary && summary.avgRoas > 0 ? `${summary.avgRoas.toFixed(2).replace('.', ',')}x` : '—',
-      full: 'Doanh thu trên mỗi đồng quảng cáo',
+      value: summary?.avgRoas ? `${summary.avgRoas.toFixed(2).replace('.', ',')}x` : '—',
+      full: summary?.avgRoas ? 'Doanh thu trên mỗi đồng quảng cáo, 30 ngày gần nhất' : 'Chưa có số liệu quảng cáo 30 ngày gần nhất',
       trend: null,
       spark: [],
       color: '#A3201B',

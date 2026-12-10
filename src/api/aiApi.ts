@@ -109,7 +109,7 @@ export interface AskAiRequest {
   reportInputs?: AiReportInputs;
 }
 
-export type AiReportMetric = 'gmv' | 'orders' | 'aov' | 'day';
+export type AiReportMetric = 'gmv' | 'orders' | 'aov' | 'profit' | 'day';
 
 export interface AiReportInputs {
   days?: number;

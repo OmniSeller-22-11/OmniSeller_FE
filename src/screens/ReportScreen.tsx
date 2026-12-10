@@ -27,11 +27,13 @@ const METRIC_QUESTION: Record<AiReportMetric, string> = {
   gmv: 'Vì sao doanh thu kỳ này thay đổi so với kỳ trước?',
   orders: 'Vì sao số đơn kỳ này thay đổi so với kỳ trước?',
   aov: 'Vì sao giá trị đơn trung bình thay đổi?',
+  profit: 'Lãi sau phí kỳ này đến từ đâu và SKU nào đang lỗ?',
   day: 'Vì sao ngày này khác thường và tôi nên kiểm tra gì?',
 };
 
-function sumProfit(rows: DailyBreakdownDto[]): number {
-  return rows.reduce((sum, row) => sum + row.netProfit, 0);
+function coverageText(pct: number | null): string {
+  if (pct === null) return '';
+  return pct >= 99.95 ? 'Mọi SKU đã có giá vốn' : `Tính trên ${pct.toLocaleString('vi-VN', { maximumFractionDigits: 0 })}% doanh thu có giá vốn`;
 }
 
 function shortDate(iso: string): string {
@@ -68,7 +70,6 @@ export const ReportScreen: React.FC = () => {
   const assistant = useAiAssistant();
   const [range, setRange] = useState<Range>(14);
   const [shopId, setShopId] = useState<string | null>(null);
-  const [legacy, setLegacy] = useState<DailyBreakdownDto[]>([]);
   const [orders, setOrders] = useState<OrderHeaderDto[]>([]);
   const [orderPage, setOrderPage] = useState(0);
   const [orderTotalPages, setOrderTotalPages] = useState(0);
@@ -76,14 +77,6 @@ export const ReportScreen: React.FC = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const { report, loading: loadingChart, error: reportError, reload } = useReportBreakdown(range, shopId);
   const activeShopId = shopId && shops.some((shop) => shop.id === shopId) ? shopId : null;
-
-  useEffect(() => {
-    if (!workspace) return;
-    reportApi
-      .getDailyBreakdown(workspace.id, range * 2)
-      .then((res) => setLegacy(res.data.data ?? []))
-      .catch(() => setLegacy([]));
-  }, [workspace, range]);
 
   const loadOrders = useCallback(
     async (page: number) => {
@@ -112,29 +105,26 @@ export const ReportScreen: React.FC = () => {
     void assistant.ask(METRIC_QUESTION[metric], 'report_explain', { reportInputs: { days: range, metric, date } });
   };
 
-  const profitByDate = useMemo(() => new Map(legacy.map((row) => [row.date, row.netProfit])), [legacy]);
   const chartData = useMemo<DailyBreakdownDto[]>(
-    () => (report?.daily ?? []).filter((point) => point.current).map((point) => ({ date: point.date, gmv: point.gmv, orders: point.orders, netProfit: profitByDate.get(point.date) ?? 0 })),
-    [report, profitByDate],
+    () => (report?.daily ?? []).filter((point) => point.current).map((point) => ({ date: point.date, gmv: point.gmv, orders: point.orders, netProfit: point.profit })),
+    [report],
   );
   const markers = useMemo<RevenueChartMarker[]>(
     () => (report?.anomalies ?? []).map((anomaly) => ({ date: anomaly.date, tone: anomaly.direction, label: anomalyText(anomaly) })),
     [report],
   );
-  const showProfit = activeShopId === null;
-  const legacyCurrent = legacy.slice(-range);
-  const legacyPrevious = legacy.length >= range * 2 ? legacy.slice(-range * 2, -range) : [];
   const now = report?.current;
   const before = report?.previous;
   const hasPrevious = Boolean(before && before.orders > 0);
   const shopById = useMemo(() => new Map(shops.map((shop) => [shop.id, shop])), [shops]);
-  const profitNow = sumProfit(legacyCurrent);
+  const costed = Boolean(now && now.costedRevenue > 0);
+  const showProfit = costed;
 
   const kpis: Array<{ label: string; value: string; full: string; delta: number | null; metric: AiReportMetric | null; note?: string; negative?: boolean }> = [
     { label: 'Doanh thu', value: now ? formatVndCompact(now.gmv) : '—', full: now ? formatVnd(now.gmv) : '', delta: now && before && hasPrevious ? percentChange(now.gmv, before.gmv) : null, metric: 'gmv' },
-    showProfit
-      ? { label: 'Lợi nhuận ròng', value: formatVndCompact(profitNow), full: formatVnd(profitNow), delta: legacyPrevious.length === range && sumProfit(legacyPrevious) !== 0 ? percentChange(profitNow, sumProfit(legacyPrevious)) : null, metric: null, negative: profitNow < 0 }
-      : { label: 'Lợi nhuận ròng', value: '—', full: '', delta: null, metric: null, note: 'Chưa tách lãi theo gian hàng' },
+    costed && now && before
+      ? { label: 'Lãi sau phí', value: formatVndCompact(now.profit), full: `${formatVnd(now.profit)}, chưa trừ quảng cáo`, delta: before.costedRevenue > 0 && before.profit !== 0 ? percentChange(now.profit, before.profit) : null, metric: 'profit', note: coverageText(now.profitCoveragePct), negative: now.profit < 0 }
+      : { label: 'Lãi sau phí', value: '—', full: '', delta: null, metric: null, note: now && now.orders > 0 ? 'Nhập giá vốn sản phẩm để tính lãi' : undefined },
     { label: 'Đơn hàng', value: now ? formatCount(now.orders) : '—', full: now && now.cancelledOrders > 0 ? `${formatCount(now.cancelledOrders)} đơn huỷ không tính` : '', delta: now && before && hasPrevious ? percentChange(now.orders, before.orders) : null, metric: 'orders' },
     { label: 'Giá trị đơn trung bình', value: now && now.orders > 0 ? formatVndCompact(now.aov) : '—', full: now && now.orders > 0 ? formatVnd(now.aov) : '', delta: now && before && hasPrevious && now.orders > 0 ? percentChange(now.aov, before.aov) : null, metric: 'aov' },
   ];
@@ -157,7 +147,7 @@ export const ReportScreen: React.FC = () => {
     <PageContainer>
       <PageHeader
         title="Báo cáo"
-        description="Doanh thu, đơn hàng và giá trị đơn của mọi kênh, so với kỳ trước và tách ra vì đâu tăng hay giảm."
+        description="Doanh thu, lãi sau phí và đơn hàng của mọi kênh, so với kỳ trước và tách ra vì đâu tăng hay giảm. Doanh thu không tính đơn huỷ."
         actions={
           <>
             <label className="sr-only" htmlFor="report-shop">Gian hàng</label>
@@ -224,7 +214,14 @@ export const ReportScreen: React.FC = () => {
                 {kpi.value}
               </p>
             )}
-            <div className="mt-2">{!loadingChart && (kpi.note ? <span className="block text-[12px] text-brand-muted">{kpi.note}</span> : <Delta value={kpi.delta} />)}</div>
+            <div className="mt-2">
+              {!loadingChart && (
+                <>
+                  {(kpi.delta !== null || !kpi.note) && <Delta value={kpi.delta} />}
+                  {kpi.note && <span className="block mt-0.5 text-[12px] text-brand-muted">{kpi.note}</span>}
+                </>
+              )}
+            </div>
           </div>
         ))}
       </div>
@@ -232,10 +229,10 @@ export const ReportScreen: React.FC = () => {
       <section aria-label="Biểu đồ doanh thu" className="relative overflow-hidden rounded-[26px] bg-brand-ink text-brand-paper p-5 sm:p-7">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(rgba(248,243,235,0.06)_1px,transparent_1px)] [background-size:22px_22px]" />
         <div className="relative flex items-center justify-between gap-4">
-          <h2 className="text-[15px] font-semibold">{showProfit ? 'Doanh thu và lợi nhuận từng ngày' : 'Doanh thu từng ngày'}</h2>
+          <h2 className="text-[15px] font-semibold">{showProfit ? 'Doanh thu và lãi sau phí từng ngày' : 'Doanh thu từng ngày'}</h2>
           <div className="hidden sm:flex items-center gap-5 text-[12px] text-brand-paper/65">
             <span className="flex items-center gap-2"><span className="w-4 h-[3px] rounded-full bg-brand-kraft" />Doanh thu</span>
-            {showProfit && <span className="flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-brand-paper" />Lợi nhuận ròng</span>}
+            {showProfit && <span className="flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-brand-paper" />Lãi sau phí</span>}
             {markers.length > 0 && <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full border-2 border-[#FF8A80]" />Ngày bất thường</span>}
           </div>
         </div>
