@@ -105,6 +105,15 @@ export interface AskAiRequest {
   priceInputs?: AiPriceInputs;
   campaignId?: string;
   promotionId?: string;
+  listingInputs?: AiListingInputs;
+}
+
+export interface AiListingInputs {
+  name?: string;
+  description?: string;
+  categoryPath?: string;
+  tags?: string[];
+  images?: string[];
 }
 
 export interface AiPriceInputs {

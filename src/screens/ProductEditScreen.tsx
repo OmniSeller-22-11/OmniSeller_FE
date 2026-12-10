@@ -2,14 +2,20 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
-import { productApi, type ProductDto, type ProductRequest } from '../api/productApi';
+import { productApi, type ListingDraftRequest, type ProductDto, type ProductRequest } from '../api/productApi';
+import type { AiListingInputs } from '../api/aiApi';
 import { useAiAssistant, useAiPageContext, type AiApplyTarget } from '../contexts/AiAssistantContext';
 import { Button, EmptyState, Field, MoneyInput, PageContainer, SectionCard, Skeleton, fieldClass } from '../components/ui';
 import { useToast } from '../components/ui/Toast';
 import { formatVnd } from '../utils/format';
+import { useListingCheck } from '../hooks/useListingCheck';
+import { useProductInsights } from '../hooks/useProductInsights';
+import { ListingScoreCard } from '../components/products/ListingScoreCard';
+import { ProductChannelsCard } from '../components/products/ProductChannelsCard';
 
 const NAME_MAX = 120;
 const DESCRIPTION_MAX = 3000;
+const LISTING_QUESTION = 'Chấm listing này theo tiêu đề, mô tả, từ khoá, danh mục và hình ảnh, kèm bản viết lại nếu cần';
 
 function toForm(product: ProductDto): ProductRequest {
   return {
@@ -24,6 +30,10 @@ function toForm(product: ProductDto): ProductRequest {
     images: product.images,
     tags: product.tags,
   };
+}
+
+function sameList(a: string[] | undefined, b: string[] | undefined): boolean {
+  return JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 }
 
 function sameForm(a: ProductRequest, b: ProductRequest): boolean {
@@ -71,7 +81,23 @@ export const ProductEditScreen: React.FC = () => {
     [],
   );
 
-  useAiPageContext({ screen: 'product_edit', label: product?.name, productId, template: 'listing_check', targets: aiTargets });
+  const listingDraft = useMemo<ListingDraftRequest | null>(
+    () => (product ? { name: form.name, description: form.description, categoryPath: form.categoryPath, tags: form.tags, images: form.images } : null),
+    [product, form.name, form.description, form.categoryPath, form.tags, form.images],
+  );
+  const listing = useListingCheck(listingDraft);
+  const insights = useProductInsights(productId);
+  const listingChanged =
+    form.name !== initial.name || form.description !== initial.description || form.categoryPath !== initial.categoryPath || !sameList(form.tags, initial.tags);
+  const listingKey = listingChanged ? JSON.stringify(listingDraft) : '';
+  const listingInputs = useMemo<AiListingInputs | undefined>(() => (listingKey ? (JSON.parse(listingKey) as AiListingInputs) : undefined), [listingKey]);
+
+  useAiPageContext({ screen: 'product_edit', label: product?.name, productId, template: 'listing_check', targets: aiTargets, listingInputs });
+
+  const askListingAi = () => {
+    assistant.openAssistant(false);
+    void assistant.ask(LISTING_QUESTION, 'listing_check');
+  };
 
   useEffect(() => {
     if (!workspace || !productId) return;
@@ -348,6 +374,8 @@ export const ProductEditScreen: React.FC = () => {
                   </Field>
                 </div>
               </SectionCard>
+
+              <ProductChannelsCard channels={insights.channels} orders={insights.orders} />
             </div>
 
             <div className="flex flex-col gap-5 xl:sticky xl:top-24 self-start w-full">
@@ -383,31 +411,13 @@ export const ProductEditScreen: React.FC = () => {
                 </button>
               </section>
 
-              <SectionCard title="Trước khi đăng">
-                <ul className="flex flex-col gap-3 text-[14px]">
-                  {[
-                    { done: form.name.trim().length >= 25 && form.name.length <= NAME_MAX, label: 'Tên từ 25 đến 120 ký tự' },
-                    { done: (form.description ?? '').length >= 150, label: 'Mô tả từ 150 ký tự trở lên' },
-                    { done: (form.tags ?? []).length >= 3, label: 'Có ít nhất 3 từ khóa' },
-                    { done: form.costOfGoods !== undefined, label: 'Đã nhập giá vốn' },
-                  ].map((item) => (
-                    <li key={item.label} className="flex items-center gap-2.5">
-                      <span className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center ${item.done ? 'bg-success text-white' : 'border-2 border-brand-line'}`}>
-                        {item.done && <span className="material-symbols-outlined text-[14px]">check</span>}
-                      </span>
-                      <span className={item.done ? 'text-brand-ink' : 'text-brand-muted'}>{item.label}</span>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  onClick={() => navigate('/content-check')}
-                  className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-brand-accent hover:text-brand-accent-hover cursor-pointer"
-                >
-                  Soát từ cấm theo luật từng sàn
-                  <span className="material-symbols-outlined text-[17px]">arrow_forward</span>
-                </button>
-              </SectionCard>
+              <ListingScoreCard
+                check={listing.result}
+                loading={listing.loading}
+                error={listing.error}
+                onAskAi={askListingAi}
+                onOpenContentCheck={() => navigate('/content-check')}
+              />
             </div>
           </div>
         </PageContainer>

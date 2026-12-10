@@ -41,6 +41,63 @@ export interface PageResponse<T> {
   size: number;
 }
 
+export interface ListingDraftRequest {
+  name?: string;
+  description?: string;
+  categoryPath?: string;
+  tags?: string[];
+  images?: string[];
+  channel?: string;
+}
+
+export interface ListingIssueDto {
+  code: string;
+  severity: 'critical' | 'warning' | 'info';
+  message: string;
+}
+
+export interface ListingCriterionDto {
+  code: 'title' | 'description' | 'keywords' | 'category' | 'images';
+  label: string;
+  score: number;
+  weight: number;
+  status: 'pass' | 'warn' | 'fail';
+  issues: ListingIssueDto[];
+}
+
+export interface ListingCheckDto {
+  channel: string;
+  rulesVersion: string;
+  score: number;
+  criteria: ListingCriterionDto[];
+  limits: { titleMin: number; titleMax: number; descriptionMin: number; descriptionMax: number; imagesMin: number; imagesRecommended: number; tagsMin: number; categoryDepthMin: number };
+  titleLength: number;
+  descriptionLength: number;
+  imageCount: number;
+  tagCount: number;
+  categoryDepth: number;
+}
+
+export interface ProductChannelDto {
+  shopId: string;
+  shopName: string;
+  channel: string;
+  externalSku: string | null;
+  externalItemId: string | null;
+  channelPrice: number | null;
+  channelStock: number | null;
+  channelStatus: string | null;
+}
+
+export interface ProductOrderLineDto {
+  externalOrderId: string;
+  orderedAt: string;
+  status: string;
+  shopId: string;
+  quantity: number;
+  unitPrice: number;
+}
+
 export const productApi = {
   getProducts: (workspaceId: string, page = 0, size = 20, search?: string) =>
     api.get<ApiResponse<PageResponse<ProductDto>>>(
@@ -59,4 +116,13 @@ export const productApi = {
 
   deleteProduct: (workspaceId: string, productId: string) =>
     api.delete<ApiResponse<void>>(`/workspaces/${workspaceId}/products/${productId}`),
+
+  checkListing: (workspaceId: string, data: ListingDraftRequest, signal?: AbortSignal) =>
+    api.post<ApiResponse<ListingCheckDto>>(`/workspaces/${workspaceId}/products/listing-check`, data, { signal }),
+
+  getChannels: (workspaceId: string, productId: string) =>
+    api.get<ApiResponse<ProductChannelDto[]>>(`/workspaces/${workspaceId}/products/${productId}/channels`),
+
+  getRecentOrders: (workspaceId: string, productId: string, limit = 10) =>
+    api.get<ApiResponse<ProductOrderLineDto[]>>(`/workspaces/${workspaceId}/products/${productId}/recent-orders`, { params: { limit } }),
 };

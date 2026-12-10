@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { AiAnswerSuggestion, AiInteractionResponse, AiPriceInputs, AiTemplate, AiUserAction, AskAiRequest } from '../api/aiApi';
+import type { AiAnswerSuggestion, AiInteractionResponse, AiListingInputs, AiPriceInputs, AiTemplate, AiUserAction, AskAiRequest } from '../api/aiApi';
 import { useAiCopilot, type AskFailure } from '../hooks/useAiCopilot';
 import { readSelection, useTextSelection, type SelectionSnapshot } from '../hooks/useTextSelection';
 import { useWorkspaceSignals } from './WorkspaceSignalsContext';
@@ -22,6 +22,7 @@ export interface AiPageContext {
   priceInputs?: AiPriceInputs;
   campaignId?: string;
   promotionId?: string;
+  listingInputs?: AiListingInputs;
 }
 
 export interface ResolvedPatch {
@@ -225,6 +226,7 @@ export const AiAssistantProvider: React.FC<{ children: React.ReactNode }> = ({ c
         priceInputs: page?.priceInputs,
         campaignId: page?.campaignId,
         promotionId: page?.promotionId,
+        listingInputs: page?.listingInputs,
       };
       const turn: AiTurn = {
         id: nextTurnId(),
@@ -388,9 +390,9 @@ export function useAiAssistant(): AiAssistantValue {
 
 export function useAiPageContext(context: AiPageContext): void {
   const { registerPage } = useAiAssistant();
-  const { screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId } = context;
+  const { screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId, listingInputs } = context;
   useEffect(
-    () => registerPage({ screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId }),
-    [registerPage, screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId],
+    () => registerPage({ screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId, listingInputs }),
+    [registerPage, screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId, listingInputs],
   );
 }
