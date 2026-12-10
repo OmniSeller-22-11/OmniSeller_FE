@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import { contentApi, type ContentCheckDto } from '../api/contentApi';
 import { Button, EmptyState, PageContainer, PageHeader, Skeleton, StatStrip } from '../components/ui';
 import { formatRelativeTime } from '../utils/format';
+import { ContentScanPanel } from '../components/content/ContentScanPanel';
 
 type Result = 'pass' | 'warning' | 'fail';
 type Filter = 'all' | 'fix' | 'pass';
@@ -100,6 +101,8 @@ export const ContentCheckScreen: React.FC = () => {
           </Button>
         }
       />
+
+      <ContentScanPanel />
 
       {!loading && !failed && checks.length > 0 && (
         <StatStrip

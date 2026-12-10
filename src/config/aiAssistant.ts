@@ -91,6 +91,8 @@ export const AI_METRIC_LABELS: Record<string, string> = {
   'promo.safe_discount_value': 'Mức giảm an toàn',
   'promo.safe_max_discount': 'Giảm tối đa an toàn',
   'promo.max_budget': 'Chi khuyến mãi tối đa',
+  'content.hit_count': 'Số vi phạm nội dung',
+  'content.critical_count': 'Vi phạm nghiêm trọng',
 };
 
 export function evidenceLabel(reference: string | null): string | null {
