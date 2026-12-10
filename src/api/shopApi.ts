@@ -52,7 +52,7 @@ export const shopApi = {
     api.delete<ApiResponse<void>>(`/workspaces/${workspaceId}/shops/${shopId}`),
 
   triggerSync: (workspaceId: string, shopId: string) =>
-    api.post<ApiResponse<unknown>>(`/workspaces/${workspaceId}/shops/${shopId}/sync`),
+    api.post<ApiResponse<SyncJobDto>>(`/workspaces/${workspaceId}/shops/${shopId}/sync`),
 
   importFile: (workspaceId: string, shopId: string, reportType: ImportReportType, file: File) => {
     const form = new FormData();

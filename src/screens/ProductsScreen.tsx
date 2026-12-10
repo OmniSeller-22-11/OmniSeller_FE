@@ -3,9 +3,10 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { productApi, type ProductDto } from '../api/productApi';
-import { shopApi } from '../api/shopApi';
+import type { ImportReportType } from '../api/shopApi';
+import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
 import { ProductDrawer } from '../components/ProductDrawer';
-import { ImportFromStoreModal } from '../components/ImportFromStoreModal';
+import { ReportImportDialog } from '../components/stores/ReportImportDialog';
 import { Button, EmptyState, PageContainer, PageHeader, Skeleton } from '../components/ui';
 import { useToast } from '../components/ui/Toast';
 import { formatCount, formatVnd } from '../utils/format';
@@ -39,11 +40,14 @@ const ProductTile: React.FC<{ product: ProductDto; size?: 'md' | 'lg' }> = ({ pr
   );
 };
 
+const PRODUCT_IMPORT: ImportReportType[] = ['products'];
+
 export const ProductsScreen: React.FC = () => {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const { workspace } = useAuth();
   const { toast } = useToast();
+  const { shops, refreshShops } = useWorkspaceSignals();
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -94,6 +98,15 @@ export const ProductsScreen: React.FC = () => {
     return products.filter((p) => p.stockStatus === filter);
   }, [products, filter]);
 
+  const openImport = () => {
+    if (shops.length === 0) {
+      toast('info', 'Kết nối gian hàng trước, rồi nhập file sản phẩm cho gian hàng đó.');
+      navigate('/stores');
+      return;
+    }
+    setImportOpen(true);
+  };
+
   const openDrawer = (product: ProductDto) => {
     setDrawerProduct(product);
     setDrawerOpen(true);
@@ -111,19 +124,14 @@ export const ProductsScreen: React.FC = () => {
   return (
     <PageContainer>
       <ProductDrawer product={drawerProduct} isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
-      <ImportFromStoreModal
-        isOpen={importOpen}
+      <ReportImportDialog
+        open={importOpen}
+        shops={shops}
+        types={PRODUCT_IMPORT}
         onClose={() => setImportOpen(false)}
-        onImport={async (shopId) => {
-          if (!workspace) return;
-          try {
-            await shopApi.triggerSync(workspace.id, shopId);
-            setImportOpen(false);
-            toast('success', 'Đã gửi yêu cầu kéo sản phẩm. Danh sách sẽ cập nhật sau ít phút.');
-            window.setTimeout(loadProducts, 4000);
-          } catch {
-            toast('error', 'Chưa gửi được yêu cầu kéo sản phẩm. Thử lại sau ít phút.');
-          }
+        onImported={() => {
+          loadProducts();
+          void refreshShops();
         }}
       />
 
@@ -135,8 +143,8 @@ export const ProductsScreen: React.FC = () => {
             <Button variant="outline" onClick={() => navigate('/content-check')} leftIcon={<span className="material-symbols-outlined text-[19px]">fact_check</span>}>
               Kiểm tra nội dung
             </Button>
-            <Button onClick={() => setImportOpen(true)} leftIcon={<span className="material-symbols-outlined text-[19px]">download</span>}>
-              Kéo từ sàn
+            <Button onClick={openImport} leftIcon={<span className="material-symbols-outlined text-[19px]">upload_file</span>}>
+              Nhập từ Seller Center
             </Button>
           </>
         }
@@ -218,10 +226,10 @@ export const ProductsScreen: React.FC = () => {
           <EmptyState
             icon="inventory_2"
             title="Kho chung đang trống"
-            description="Kéo sản phẩm từ Shopee, TikTok Shop hoặc website về đây để quản lý giá và tồn kho ở một nơi."
+            description="Nhập file sản phẩm xuất từ Seller Center của Shopee hoặc TikTok Shop để quản lý giá và tồn kho ở một nơi."
             action={
               <>
-                <Button onClick={() => setImportOpen(true)}>Kéo sản phẩm từ sàn</Button>
+                <Button onClick={openImport}>Nhập file sản phẩm</Button>
                 <Button variant="outline" onClick={() => navigate('/stores')}>
                   Kết nối gian hàng
                 </Button>

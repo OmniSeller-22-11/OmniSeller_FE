@@ -1,6 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { aiApi, type HealthItem, type HealthSection } from '../api/aiApi';
+import { shopApi, type ImportReportType, type ShopResponseDto } from '../api/shopApi';
+import { ReportImportDialog } from '../components/stores/ReportImportDialog';
 import { useAuth } from '../hooks/useAuth';
 import { useHealthReport } from '../hooks/useHealthReport';
 import { usePlans } from '../hooks/usePlans';
@@ -16,12 +18,28 @@ const EMPTY_COPY: Record<HealthSection['key'], string> = {
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
 
+const IMPORT_TYPES: ImportReportType[] = ['products', 'orders'];
+
 export const HealthReportScreen: React.FC = () => {
   const navigate = useNavigate();
   const { workspace } = useAuth();
   const { report, failed, reload } = useHealthReport();
   const plans = usePlans(Boolean(report?.sections.some((section) => section.locked)));
   const scanned = useRef(false);
+  const [shops, setShops] = useState<ShopResponseDto[]>([]);
+  const [importType, setImportType] = useState<ImportReportType | null>(null);
+
+  useEffect(() => {
+    if (!workspace) return;
+    shopApi
+      .getShops(workspace.id)
+      .then((res) => setShops(res.data.data ?? []))
+      .catch(() => setShops([]));
+  }, [workspace, report?.ready]);
+
+  const imported = useCallback(() => {
+    void reload();
+  }, [reload]);
 
   useEffect(() => {
     if (!workspace || !report?.ready || scanned.current) return;
@@ -62,12 +80,22 @@ export const HealthReportScreen: React.FC = () => {
           </section>
         ) : !report.ready ? (
           <section className="rounded-[24px] bg-white border border-brand-line p-6 sm:p-8" aria-live="polite">
-            <p className="font-display text-[20px] font-bold text-brand-ink">Đang đồng bộ lần đầu</p>
-            <p className="mt-1 text-[14px] text-brand-muted">
-              22.11 đang lấy sản phẩm, đơn và quảng cáo của {report.shopCount} gian hàng. Thường xong trong vài phút, bạn có thể để trang này mở.
+            <p className="font-display text-[20px] font-bold text-brand-ink">Cần dữ liệu để soi lãi</p>
+            <p className="mt-1 text-[14px] leading-relaxed text-brand-muted">
+              Đồng bộ tự động qua API sẽ chạy khi sàn cấp quyền. Trong lúc chờ, nhập file sản phẩm và đơn hàng 14 ngày gần nhất xuất từ Seller Center. Đọc xong file, báo cáo mở ngay tại đây.
             </p>
-            <div className="mt-5 h-2 rounded-full bg-brand-sand overflow-hidden" role="progressbar" aria-label="Đang đồng bộ lần đầu">
-              <div className="h-full w-1/3 rounded-full bg-brand-ink animate-[auth-progress_1.6s_ease-in-out_infinite] motion-reduce:animate-none" />
+            {shops.some((shop) => shop.connectionStatus === 'syncing') && (
+              <div className="mt-4 h-2 rounded-full bg-brand-sand overflow-hidden" role="progressbar" aria-label="Đang đồng bộ">
+                <div className="h-full w-1/3 rounded-full bg-brand-ink animate-[auth-progress_1.6s_ease-in-out_infinite] motion-reduce:animate-none" />
+              </div>
+            )}
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button onClick={() => setImportType('products')} leftIcon={<span className="material-symbols-outlined text-[18px]">upload_file</span>}>
+                Nhập file sản phẩm
+              </Button>
+              <Button variant="outline" onClick={() => setImportType('orders')} leftIcon={<span className="material-symbols-outlined text-[18px]">receipt_long</span>}>
+                Nhập file đơn hàng
+              </Button>
             </div>
           </section>
         ) : (
@@ -90,8 +118,8 @@ export const HealthReportScreen: React.FC = () => {
                     ? 'Chưa có sản phẩm và đơn nào. Nhập file sản phẩm và đơn hàng từ Seller Center để 22.11 tính lãi.'
                     : `Chưa có đơn trong ${report.windowDays} ngày qua nên chưa tính được lãi và quảng cáo. Nhập file đơn hàng từ Seller Center để có số liệu.`}
                 </p>
-                <Button size="sm" onClick={() => navigate('/stores')}>
-                  Nhập dữ liệu
+                <Button size="sm" onClick={() => setImportType(report.productCount === 0 ? 'products' : 'orders')}>
+                  {report.productCount === 0 ? 'Nhập file sản phẩm' : 'Nhập file đơn hàng'}
                 </Button>
               </section>
             )}
@@ -115,6 +143,14 @@ export const HealthReportScreen: React.FC = () => {
           </>
         )}
       </div>
+      <ReportImportDialog
+        open={importType !== null}
+        shops={shops}
+        types={IMPORT_TYPES}
+        initialType={importType ?? undefined}
+        onClose={() => setImportType(null)}
+        onImported={imported}
+      />
     </OnboardingShell>
   );
 };

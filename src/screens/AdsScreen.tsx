@@ -3,12 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
 import { adsApi, type AdCampaignDto, type CampaignHealth } from '../api/adsApi';
-import { shopApi, type ShopResponseDto } from '../api/shopApi';
+import { shopApi, type ImportReportType, type ShopResponseDto } from '../api/shopApi';
 import { Button, EmptyState, PageContainer, PageHeader, Skeleton, StatStrip } from '../components/ui';
 import { ChannelMark } from '../components/shared/ChannelMark';
-import { AdsImportDialog } from '../components/ads/AdsImportDialog';
+import { ReportImportDialog } from '../components/stores/ReportImportDialog';
 import { CampaignDetail, formatRoas } from '../components/ads/CampaignDetail';
 import { formatVnd, formatVndCompact } from '../utils/format';
+
+const ADS_IMPORT: ImportReportType[] = ['ads'];
 
 const OBJECTIVE: Record<string, string> = {
   conversions: 'Chuyển đổi',
@@ -236,7 +238,7 @@ export const AdsScreen: React.FC = () => {
           </ul>
         </>
       )}
-      <AdsImportDialog open={importOpen} shops={shops} onClose={() => setImportOpen(false)} onImported={onImported} />
+      <ReportImportDialog open={importOpen} shops={shops} types={ADS_IMPORT} onClose={() => setImportOpen(false)} onImported={onImported} />
     </PageContainer>
   );
 };
