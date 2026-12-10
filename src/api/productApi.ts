@@ -101,10 +101,10 @@ export interface ProductOrderLineDto {
 }
 
 export const productApi = {
-  getProducts: (workspaceId: string, page = 0, size = 20, search?: string) =>
+  getProducts: (workspaceId: string, page = 0, size = 20, search?: string, shopId?: string) =>
     api.get<ApiResponse<PageResponse<ProductDto>>>(
       `/workspaces/${workspaceId}/products`,
-      { params: { page, size, ...(search ? { search } : {}) } }
+      { params: { page, size, ...(search ? { search } : {}), ...(shopId ? { shopId } : {}) } }
     ),
 
   getProduct: (workspaceId: string, productId: string) =>

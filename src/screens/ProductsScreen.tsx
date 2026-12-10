@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { productApi, type ProductDto } from '../api/productApi';
 import type { ImportReportType } from '../api/shopApi';
@@ -58,6 +58,9 @@ export const ProductsScreen: React.FC = () => {
   const [drawerProduct, setDrawerProduct] = useState<ProductDto | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const shopFilter = searchParams.get('shop') ?? '';
+  const shopFieldId = useId();
 
   useEffect(() => {
     const handle = window.setTimeout(() => setSearch(query.trim()), 300);
@@ -69,14 +72,14 @@ export const ProductsScreen: React.FC = () => {
     setLoading(true);
     setFailed(false);
     productApi
-      .getProducts(workspace.id, 0, 100, search || undefined)
+      .getProducts(workspace.id, 0, 100, search || undefined, shopFilter || undefined)
       .then((res) => {
         setProducts(res.data.data.content ?? []);
         setTotal(res.data.data.totalElements ?? 0);
       })
       .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [workspace, search]);
+  }, [workspace, search, shopFilter]);
 
   useEffect(() => {
     loadProducts();
@@ -119,7 +122,14 @@ export const ProductsScreen: React.FC = () => {
     { key: 'paused', label: 'Đang tạm ẩn' },
   ];
 
-  const hasAnyProduct = products.length > 0 || search.length > 0;
+  const hasAnyProduct = products.length > 0 || search.length > 0 || shopFilter !== '';
+
+  const changeShop = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('shop', value);
+    else next.delete('shop');
+    setSearchParams(next, { replace: true });
+  };
 
   return (
     <PageContainer>
@@ -176,26 +186,49 @@ export const ProductsScreen: React.FC = () => {
               );
             })}
           </div>
-          <label className="relative w-full lg:w-[340px]">
-            <span className="sr-only">Tìm sản phẩm</span>
-            <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-muted text-[20px]">search</span>
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Tìm theo tên hoặc SKU"
-              className="w-full h-10 pl-11 pr-10 rounded-full border border-brand-line bg-white text-[14px] text-brand-ink placeholder:text-brand-muted/70 outline-none focus:border-brand-ink focus:ring-4 focus:ring-brand-ink/10 transition-[border-color,box-shadow]"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                aria-label="Xóa từ khóa"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-brand-muted hover:bg-brand-sand cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[18px]">close</span>
-              </button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center w-full lg:w-auto">
+            {shops.length > 1 && (
+              <div className="relative">
+                <label htmlFor={shopFieldId} className="sr-only">
+                  Lọc theo gian hàng
+                </label>
+                <select
+                  id={shopFieldId}
+                  value={shopFilter}
+                  onChange={(event) => changeShop(event.target.value)}
+                  className="w-full sm:w-[220px] h-10 pl-4 pr-9 rounded-full border border-brand-line bg-white text-[14px] text-brand-ink appearance-none cursor-pointer outline-none focus:border-brand-ink focus:ring-4 focus:ring-brand-ink/10"
+                >
+                  <option value="">Tất cả gian hàng</option>
+                  {shops.map((shop) => (
+                    <option key={shop.id} value={shop.id}>
+                      {shop.shopName}
+                    </option>
+                  ))}
+                </select>
+                <span className="material-symbols-outlined pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[20px] text-brand-muted">expand_more</span>
+              </div>
             )}
-          </label>
+            <label className="relative w-full lg:w-[340px]">
+              <span className="sr-only">Tìm sản phẩm</span>
+              <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-muted text-[20px]">search</span>
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Tìm theo tên hoặc SKU"
+                className="w-full h-10 pl-11 pr-10 rounded-full border border-brand-line bg-white text-[14px] text-brand-ink placeholder:text-brand-muted/70 outline-none focus:border-brand-ink focus:ring-4 focus:ring-brand-ink/10 transition-[border-color,box-shadow]"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Xóa từ khóa"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-brand-muted hover:bg-brand-sand cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]">close</span>
+                </button>
+              )}
+            </label>
+          </div>
         </div>
       )}
 
