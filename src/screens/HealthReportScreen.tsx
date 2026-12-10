@@ -52,7 +52,7 @@ export const HealthReportScreen: React.FC = () => {
   const description = !report
     ? 'Đang tải báo cáo.'
     : !report.ready
-      ? 'Báo cáo mở ngay khi lần đồng bộ đầu tiên xong.'
+      ? 'Báo cáo mở ngay khi bạn nhập file đơn hàng hoặc lần đồng bộ đầu tiên xong.'
       : `Dựa trên ${report.windowDays} ngày gần nhất của ${report.syncedShopCount}/${report.shopCount} gian hàng đã đồng bộ.`;
 
   return (

@@ -125,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="hidden sm:flex items-center gap-2 h-10 px-4 rounded-full bg-brand-ink text-brand-paper text-[14px] font-semibold hover:bg-[#2E2924] disabled:opacity-70 disabled:cursor-wait transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-paper focus-visible:ring-brand-ink"
         >
           <span className={`material-symbols-outlined text-[19px] ${syncing ? 'animate-spin' : ''}`}>sync</span>
-          {syncing ? 'Đang gửi yêu cầu' : 'Đồng bộ'}
+          {syncing ? 'Đang đồng bộ' : 'Đồng bộ'}
         </button>
         <button type="button" onClick={onQuickSync} disabled={syncing} aria-label="Đồng bộ gian hàng" title={syncHint} className={`${iconButton} sm:hidden`}>
           <span className={`material-symbols-outlined text-[22px] ${syncing ? 'animate-spin' : ''}`}>sync</span>

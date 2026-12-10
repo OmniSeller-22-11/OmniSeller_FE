@@ -147,7 +147,7 @@ export const ProductsScreen: React.FC = () => {
 
       <PageHeader
         title="Sản phẩm"
-        description="Một kho chung cho Shopee, TikTok Shop và website. Sửa giá, tồn kho ở đây rồi đồng bộ ra mọi kênh."
+        description="Một kho chung cho Shopee, TikTok Shop và website để tính lãi từng sản phẩm và chấm listing. Thay đổi ở đây chưa tự ghi lên sàn."
         actions={
           <>
             <Button variant="outline" onClick={() => navigate('/content-check')} leftIcon={<span className="material-symbols-outlined text-[19px]">fact_check</span>}>

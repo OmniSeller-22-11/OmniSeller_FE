@@ -115,7 +115,7 @@ export const OverviewScreen: React.FC = () => {
 
   const setupSteps = [
     { label: 'Kết nối gian hàng đầu tiên', hint: 'Shopee, TikTok Shop hoặc website', done: shops.length > 0, cta: 'Kết nối', path: '/stores' },
-    { label: 'Đưa sản phẩm về một nơi', hint: 'Đồng bộ hoặc thêm thủ công', done: (productCount ?? 0) > 0, cta: 'Thêm sản phẩm', path: '/products' },
+    { label: 'Đưa sản phẩm về một nơi', hint: 'Nhập file từ Seller Center hoặc thêm tay', done: (productCount ?? 0) > 0, cta: 'Thêm sản phẩm', path: '/products' },
     { label: 'Thử Trợ lý AI một lần', hint: 'Viết lại mô tả, kiểm tra từ khóa', done: aiUsed > 0, cta: 'Mở Trợ lý AI', path: '/ai-tasks' },
   ];
   const setupDone = setupSteps.filter((step) => step.done).length;
@@ -127,7 +127,7 @@ export const OverviewScreen: React.FC = () => {
     ? 'Chưa kết nối gian hàng nào'
     : attentionShops > 0
       ? `${connectedShops}/${shops.length} gian hàng hoạt động, ${attentionShops} cần bạn xử lý`
-      : `${connectedShops} gian hàng đang đồng bộ`;
+      : `${connectedShops} gian hàng đã kết nối`;
 
   const recent7 = daily.slice(-7);
   const kpis = [
@@ -292,7 +292,7 @@ export const OverviewScreen: React.FC = () => {
                 <p className="mt-1 max-w-[380px] text-[14px] text-brand-paper/65">
                   {shops.length === 0
                     ? 'Kết nối gian hàng để doanh thu và lợi nhuận từng ngày hiện ở đây.'
-                    : 'Khi gian hàng có đơn mới, biểu đồ sẽ tự cập nhật sau mỗi lần đồng bộ.'}
+                    : 'Nhập file đơn hàng xuất từ Seller Center ở trang Gian hàng, biểu đồ sẽ cập nhật ngay.'}
                 </p>
                 {shops.length === 0 && (
                   <button

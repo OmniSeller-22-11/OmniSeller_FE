@@ -167,7 +167,7 @@ export const ProductEditScreen: React.FC = () => {
       setForm(toForm(res.data.data));
       setInitial(toForm(res.data.data));
       setSubmitted(false);
-      toast('success', 'Đã lưu sản phẩm. Thay đổi sẽ đồng bộ ra các kênh ở lần đồng bộ tới.');
+      toast('success', 'Đã lưu sản phẩm trong 22.11. Thay đổi chưa tự ghi lên sàn, nhớ cập nhật trên Seller Center nếu cần.');
     } catch {
       toast('error', 'Chưa lưu được sản phẩm. Kiểm tra kết nối mạng rồi thử lại.');
     } finally {

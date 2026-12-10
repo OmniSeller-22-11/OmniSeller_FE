@@ -244,7 +244,7 @@ export const ReportScreen: React.FC = () => {
           ) : (
             <div className="h-[280px] rounded-[18px] border border-dashed border-white/15 flex flex-col items-center justify-center text-center px-6">
               <p className="font-display text-[18px] font-bold">Chưa có đơn trong {range} ngày qua</p>
-              <p className="mt-1 max-w-[380px] text-[14px] text-brand-paper/65">Biểu đồ sẽ hiện khi gian hàng có đơn mới sau lần đồng bộ tới.</p>
+              <p className="mt-1 max-w-[380px] text-[14px] text-brand-paper/65">Biểu đồ hiện khi có đơn. Nhập file đơn hàng xuất từ Seller Center ở trang Gian hàng.</p>
             </div>
           )}
         </div>

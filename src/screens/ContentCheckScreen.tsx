@@ -165,8 +165,8 @@ export const ContentCheckScreen: React.FC = () => {
           <EmptyState
             icon="fact_check"
             title="Chưa có tin đăng nào được kiểm tra"
-            description="Sau khi đồng bộ gian hàng, 22.11 tự chấm điểm từng tin đăng theo luật Shopee và TikTok Shop."
-            action={<Button onClick={() => navigate('/stores')}>Kết nối gian hàng</Button>}
+            description="Dán đoạn văn vào ô kiểm tra nhanh ở trên, hoặc mở một sản phẩm để chấm listing theo 5 tiêu chí của sàn."
+            action={<Button onClick={() => navigate('/products')}>Mở danh sách sản phẩm</Button>}
           />
         </div>
       ) : (

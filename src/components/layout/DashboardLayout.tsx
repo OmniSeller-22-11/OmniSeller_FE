@@ -69,18 +69,25 @@ const DashboardShell: React.FC = () => {
       navigate('/stores');
       return;
     }
-    const { requested, failed } = await quickSync();
-    if (requested === 0) {
+    const result = await quickSync();
+    if (result.requested === 0) {
       toast('warning', 'Các gian hàng đều đã hết hạn kết nối. Kết nối lại trong trang Gian hàng để đồng bộ.');
       return;
     }
-    if (failed === 0) {
-      toast('success', `Đã gửi yêu cầu đồng bộ ${requested} gian hàng. Dữ liệu mới sẽ có sau ít phút.`);
-    } else if (failed < requested) {
-      toast('warning', `Đã gửi ${requested - failed}/${requested} gian hàng. ${failed} gian hàng chưa nhận yêu cầu, thử lại sau.`);
-    } else {
+    if (result.unsent === result.requested) {
       toast('error', 'Không gửi được yêu cầu đồng bộ. Kiểm tra kết nối mạng rồi thử lại.');
+      return;
     }
+    if (result.failed > 0) {
+      const done = result.completed > 0 ? `Đã đồng bộ ${result.completed}/${result.requested} gian hàng. ` : '';
+      toast('warning', `${done}${result.failed} gian hàng chưa đồng bộ được: ${result.failureMessage ?? 'sàn chưa trả dữ liệu'}. Trong lúc chờ, dùng Nhập file ở trang Gian hàng.`);
+      return;
+    }
+    if (result.pending > 0 || result.unsent > 0) {
+      toast('info', `Đã đồng bộ ${result.completed}/${result.requested} gian hàng. Số còn lại vẫn đang chạy, kết quả có trong Nhật ký ở trang Gian hàng.`);
+      return;
+    }
+    toast('success', `Đã đồng bộ ${result.completed} gian hàng.`);
   }, [shops.length, quickSync, toast, navigate]);
 
   const handleLogout = useCallback(async () => {
