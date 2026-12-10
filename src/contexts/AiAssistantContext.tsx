@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { AiAnswerSuggestion, AiInteractionResponse, AiListingInputs, AiPriceInputs, AiTemplate, AiUserAction, AskAiRequest } from '../api/aiApi';
+import type { AiAnswerSuggestion, AiInteractionResponse, AiListingInputs, AiPriceInputs, AiReportInputs, AiTemplate, AiUserAction, AskAiRequest } from '../api/aiApi';
 import { useAiCopilot, type AskFailure } from '../hooks/useAiCopilot';
 import { readSelection, useTextSelection, type SelectionSnapshot } from '../hooks/useTextSelection';
 import { useWorkspaceSignals } from './WorkspaceSignalsContext';
@@ -23,6 +23,11 @@ export interface AiPageContext {
   campaignId?: string;
   promotionId?: string;
   listingInputs?: AiListingInputs;
+  reportInputs?: AiReportInputs;
+}
+
+export interface AskOverrides {
+  reportInputs?: AiReportInputs;
 }
 
 export interface ResolvedPatch {
@@ -74,7 +79,7 @@ interface AiAssistantValue {
   unpinSelection: () => void;
   setTemplate: (template: AiTemplate) => void;
   setShopId: (shopId: string | null) => void;
-  ask: (question: string, templateOverride?: AiTemplate) => Promise<void>;
+  ask: (question: string, templateOverride?: AiTemplate, overrides?: AskOverrides) => Promise<void>;
   retry: (turnId: string) => Promise<void>;
   resolveSuggestion: (turnId: string, suggestion: AiAnswerSuggestion) => ResolvedPatch[];
   applySuggestion: (turnId: string, index: number) => boolean;
@@ -210,14 +215,15 @@ export const AiAssistantProvider: React.FC<{ children: React.ReactNode }> = ({ c
   );
 
   const ask = useCallback(
-    async (question: string, templateOverride?: AiTemplate) => {
+    async (question: string, templateOverride?: AiTemplate, overrides?: AskOverrides) => {
       const trimmed = question.trim();
       if (!trimmed) return;
       const selection = pinnedSelection;
       const contextLabel = page?.label ?? null;
+      const reportInputs = overrides?.reportInputs ?? page?.reportInputs;
       const request: AskAiRequest = {
         productId: page?.productId,
-        shopId: shopId ?? undefined,
+        shopId: reportInputs ? page?.shopId : (shopId ?? undefined),
         contextLabel: contextLabel ?? undefined,
         selectedText: selection?.text ?? contextLabel ?? trimmed,
         userQuestion: trimmed,
@@ -227,6 +233,7 @@ export const AiAssistantProvider: React.FC<{ children: React.ReactNode }> = ({ c
         campaignId: page?.campaignId,
         promotionId: page?.promotionId,
         listingInputs: page?.listingInputs,
+        reportInputs,
       };
       const turn: AiTurn = {
         id: nextTurnId(),
@@ -390,9 +397,9 @@ export function useAiAssistant(): AiAssistantValue {
 
 export function useAiPageContext(context: AiPageContext): void {
   const { registerPage } = useAiAssistant();
-  const { screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId, listingInputs } = context;
+  const { screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId, listingInputs, reportInputs } = context;
   useEffect(
-    () => registerPage({ screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId, listingInputs }),
-    [registerPage, screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId, listingInputs],
+    () => registerPage({ screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId, listingInputs, reportInputs }),
+    [registerPage, screen, label, productId, shopId, template, targets, priceInputs, campaignId, promotionId, listingInputs, reportInputs],
   );
 }

@@ -106,6 +106,15 @@ export interface AskAiRequest {
   campaignId?: string;
   promotionId?: string;
   listingInputs?: AiListingInputs;
+  reportInputs?: AiReportInputs;
+}
+
+export type AiReportMetric = 'gmv' | 'orders' | 'aov' | 'day';
+
+export interface AiReportInputs {
+  days?: number;
+  metric?: AiReportMetric;
+  date?: string;
 }
 
 export interface AiListingInputs {

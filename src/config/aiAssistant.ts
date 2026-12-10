@@ -91,6 +91,13 @@ export const AI_METRIC_LABELS: Record<string, string> = {
   'promo.safe_discount_value': 'Mức giảm an toàn',
   'promo.safe_max_discount': 'Giảm tối đa an toàn',
   'promo.max_budget': 'Chi khuyến mãi tối đa',
+  'report.gmv': 'Doanh thu',
+  'report.orders': 'Số đơn',
+  'report.aov': 'Giá trị đơn trung bình',
+  'report.gmv_change_pct': 'Doanh thu so kỳ trước',
+  'report.gmv_change': 'Doanh thu thay đổi',
+  'report.orders_effect': 'Phần do số đơn',
+  'report.aov_effect': 'Phần do giá trị đơn',
   'content.hit_count': 'Số vi phạm nội dung',
   'content.critical_count': 'Vi phạm nghiêm trọng',
 };
@@ -99,7 +106,8 @@ export function evidenceLabel(reference: string | null): string | null {
   if (!reference) return null;
   if (reference === 'selected_text') return 'Đoạn chọn';
   if (reference === 'question') return 'Câu hỏi';
-  if (reference.startsWith('banned.')) return 'Quy định sàn';
+  if (reference.startsWith('law.') || reference.startsWith('shopee.') || reference.startsWith('tiktok.') || reference.startsWith('content.')) return 'Bộ luật nội dung';
+  if (reference.startsWith('report.')) return 'Báo cáo';
   if (reference.startsWith('pricing.')) return 'Máy tính lãi';
   if (reference.startsWith('orders.')) return 'Đơn hàng';
   if (reference.startsWith('ads.projected')) return 'Mô phỏng ngân sách';

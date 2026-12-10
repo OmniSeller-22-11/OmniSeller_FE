@@ -3,9 +3,18 @@ import { motion, useReducedMotion } from 'motion/react';
 import type { DailyBreakdownDto } from '../../api/reportApi';
 import { formatCount, formatVnd, formatVndCompact } from '../../utils/format';
 
+export interface RevenueChartMarker {
+  date: string;
+  tone: 'drop' | 'spike';
+  label: string;
+}
+
 interface RevenueChartProps {
   data: DailyBreakdownDto[];
   height?: number;
+  showProfit?: boolean;
+  markers?: RevenueChartMarker[];
+  onMarkerSelect?: (date: string) => void;
 }
 
 const WIDTH = 720;
@@ -35,14 +44,14 @@ function smoothPath(points: Array<[number, number]>): string {
   return d;
 }
 
-export const RevenueChart: React.FC<RevenueChartProps> = ({ data, height = 240 }) => {
+export const RevenueChart: React.FC<RevenueChartProps> = ({ data, height = 240, showProfit = true, markers = [], onMarkerSelect }) => {
   const uid = useId();
   const reduceMotion = useReducedMotion();
   const [hover, setHover] = useState<number | null>(null);
 
   const geometry = useMemo(() => {
-    const max = Math.max(1, ...data.map((d) => Math.max(d.gmv, d.netProfit)));
-    const min = Math.min(0, ...data.map((d) => d.netProfit));
+    const max = Math.max(1, ...data.map((d) => Math.max(d.gmv, showProfit ? d.netProfit : 0)));
+    const min = Math.min(0, ...data.map((d) => (showProfit ? d.netProfit : 0)));
     const innerH = height - PAD_TOP - PAD_BOTTOM;
     const step = data.length > 1 ? (WIDTH - PAD_X * 2) / (data.length - 1) : 0;
     const x = (i: number) => PAD_X + i * step;
@@ -54,7 +63,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({ data, height = 240 }
     const gmvArea = gmvPoints.length > 1 ? `${gmvLine} L${gmvPoints[gmvPoints.length - 1][0]},${baseline} L${gmvPoints[0][0]},${baseline} Z` : '';
     const gridValues = [max, max / 2, 0].map((v) => ({ v, y: y(v) }));
     return { x, gmvPoints, gmvLine, gmvArea, profitLine: smoothPath(profitPoints), profitPoints, gridValues, step };
-  }, [data, height]);
+  }, [data, height, showProfit]);
 
   const onMove = (event: React.PointerEvent<SVGRectElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -105,6 +114,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({ data, height = 240 }
           animate={{ pathLength: 1 }}
           transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
         />
+        {showProfit && (
         <motion.path
           d={geometry.profitLine}
           fill="none"
@@ -117,6 +127,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({ data, height = 240 }
           animate={{ opacity: 0.85 }}
           transition={{ duration: 0.6, delay: 0.7 }}
         />
+        )}
         {hover !== null && (
           <line x1={activeX} x2={activeX} y1={PAD_TOP - 8} y2={height - PAD_BOTTOM} stroke="rgba(248,243,235,0.35)" vectorEffect="non-scaling-stroke" />
         )}
@@ -146,10 +157,12 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({ data, height = 240 }
               <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-brand-kraft" />Doanh thu</span>
               <span className="font-semibold tabular-nums">{active ? formatVnd(active.gmv) : ''}</span>
             </p>
-            <p className="flex justify-between gap-4 text-[13px]">
-              <span className="flex items-center gap-1.5"><span className="w-2 h-0.5 bg-brand-ink" />Lợi nhuận</span>
-              <span className={`font-semibold tabular-nums ${active && active.netProfit < 0 ? 'text-brand-accent' : ''}`}>{active ? formatVnd(active.netProfit) : ''}</span>
-            </p>
+            {showProfit && (
+              <p className="flex justify-between gap-4 text-[13px]">
+                <span className="flex items-center gap-1.5"><span className="w-2 h-0.5 bg-brand-ink" />Lợi nhuận</span>
+                <span className={`font-semibold tabular-nums ${active && active.netProfit < 0 ? 'text-brand-accent' : ''}`}>{active ? formatVnd(active.netProfit) : ''}</span>
+              </p>
+            )}
             <p className="flex justify-between gap-4 text-[13px] text-brand-muted">
               <span>Đơn hàng</span>
               <span className="tabular-nums">{active ? formatCount(active.orders) : ''}</span>
@@ -157,6 +170,27 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({ data, height = 240 }
           </div>
         </>
       )}
+      {markers.map((marker) => {
+        const index = data.findIndex((d) => d.date === marker.date);
+        if (index < 0) return null;
+        const left = `${(geometry.x(index) / WIDTH) * 100}%`;
+        const top = geometry.gmvPoints[index][1];
+        const drop = marker.tone === 'drop';
+        return (
+          <button
+            key={marker.date}
+            type="button"
+            onClick={() => onMarkerSelect?.(marker.date)}
+            aria-label={marker.label}
+            title={marker.label}
+            className="absolute -ml-3 -mt-3 w-6 h-6 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-paper"
+            style={{ left, top }}
+          >
+            <span className={`w-3.5 h-3.5 rounded-full border-2 ${drop ? 'border-[#FF8A80] bg-brand-ink' : 'border-brand-paper bg-brand-ink'}`} />
+            <span className={`absolute w-6 h-6 rounded-full ${drop ? 'bg-[#FF8A80]/25' : 'bg-brand-paper/20'} motion-safe:animate-ping [animation-iteration-count:2]`} />
+          </button>
+        );
+      })}
       <div className="relative h-6 mt-1.5" aria-hidden="true">
         {data.map((d, i) =>
           (i % labelEvery === 0 && data.length - 1 - i >= labelEvery) || i === data.length - 1 ? (
@@ -180,7 +214,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({ data, height = 240 }
           <tr>
             <th>Ngày</th>
             <th>Doanh thu</th>
-            <th>Lợi nhuận</th>
+            {showProfit && <th>Lợi nhuận</th>}
             <th>Đơn</th>
           </tr>
         </thead>
@@ -189,7 +223,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({ data, height = 240 }
             <tr key={d.date}>
               <td>{dayLabel(d.date)}</td>
               <td>{formatVndCompact(d.gmv)}</td>
-              <td>{formatVndCompact(d.netProfit)}</td>
+              {showProfit && <td>{formatVndCompact(d.netProfit)}</td>}
               <td>{d.orders}</td>
             </tr>
           ))}
