@@ -51,7 +51,39 @@ export interface PricingResponseDto {
   targetRoasReported: number | null;
 }
 
+export interface ProductProfitRowDto {
+  productId: string;
+  productName: string;
+  productSku: string | null;
+  shopId: string;
+  shopName: string;
+  channel: string;
+  price: number | null;
+  costOfGoods: number | null;
+  shippingCost: number;
+  adCostPerOrder: number;
+  profitPerOrder: number | null;
+  marginPct: number | null;
+  breakevenPrice: number | null;
+  missingFeeTypes: FeeType[];
+}
+
+export interface ProductProfitReportDto {
+  rows: ProductProfitRowDto[];
+  pricedCount: number;
+  losingCount: number;
+  averageMarginPct: number | null;
+  averageProfitPerOrder: number | null;
+  missingCostCount: number;
+  unlistedCount: number;
+  truncated: boolean;
+  targetMarginPct: number;
+}
+
 export const pricingApi = {
   calculate: (workspaceId: string, data: PricingRequest, signal?: AbortSignal) =>
     api.post<ApiResponse<PricingResponseDto>>(`/workspaces/${workspaceId}/pricing/calculate`, data, { signal }),
+
+  getProducts: (workspaceId: string) =>
+    api.get<ApiResponse<ProductProfitReportDto>>(`/workspaces/${workspaceId}/pricing/products`),
 };

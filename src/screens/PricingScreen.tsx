@@ -2,9 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
-import { costProfileApi, type CostProfileDto } from '../api/costProfileApi';
-import { productApi, type ProductDto } from '../api/productApi';
-import type { FeeType, PricingRequest, PricingResponseDto } from '../api/pricingApi';
+import { pricingApi, type FeeType, type PricingRequest, type PricingResponseDto, type ProductProfitReportDto, type ProductProfitRowDto } from '../api/pricingApi';
 import type { AiPriceInputs } from '../api/aiApi';
 import { Button, EmptyState, Field, MoneyInput, PageContainer, PageHeader, SectionCard, Skeleton, StatStrip, fieldClass } from '../components/ui';
 import { formatVnd } from '../utils/format';
@@ -55,6 +53,15 @@ function marginTone(margin: number) {
   if (margin < 0) return { chip: 'bg-error-container text-on-error-container' };
   if (margin < 15) return { chip: 'bg-warning-container text-warning' };
   return { chip: 'bg-success-container text-success' };
+}
+
+const rowKey = (row: ProductProfitRowDto) => `${row.productId}:${row.shopId}`;
+
+function byMargin(a: ProductProfitRowDto, b: ProductProfitRowDto): number {
+  if (a.marginPct === null && b.marginPct === null) return a.productName.localeCompare(b.productName, 'vi');
+  if (a.marginPct === null) return 1;
+  if (b.marginPct === null) return -1;
+  return Number(a.marginPct) - Number(b.marginPct);
 }
 
 const pct = (value: number) => `${Number(value).toFixed(1).replace('.', ',').replace(/,0$/, '')}%`;
@@ -110,8 +117,9 @@ export const PricingScreen: React.FC = () => {
   const reduceMotion = useReducedMotion();
   const { workspace } = useAuth();
   const assistant = useAiAssistant();
-  const [profiles, setProfiles] = useState<CostProfileDto[]>([]);
-  const [products, setProducts] = useState<ProductDto[]>([]);
+  const [report, setReport] = useState<ProductProfitReportDto | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [searchParams] = useSearchParams();
   const productParam = searchParams.get('product');
@@ -121,28 +129,29 @@ export const PricingScreen: React.FC = () => {
   useEffect(() => {
     if (!workspace) return;
     setLoading(true);
-    Promise.allSettled([
-      costProfileApi.getByWorkspace(workspace.id).then((res) => setProfiles(res.data.data ?? [])),
-      productApi.getProducts(workspace.id, 0, 200).then((res) => setProducts(res.data.data.content ?? [])),
-    ]).finally(() => setLoading(false));
-  }, [workspace]);
+    setFailed(false);
+    pricingApi
+      .getProducts(workspace.id)
+      .then((res) => setReport(res.data.data))
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
+  }, [workspace, reload]);
 
-  const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
-  const sorted = useMemo(() => [...profiles].sort((a, b) => a.netMarginPct - b.netMarginPct), [profiles]);
+  const sorted = useMemo(() => [...(report?.rows ?? [])].sort(byMargin), [report]);
   const selected =
-    sorted.find((profile) => profile.id === selectedId) ?? (productParam ? sorted.find((profile) => profile.productId === productParam) : undefined) ?? sorted[0] ?? null;
-  const product = selected ? productById.get(selected.productId) : undefined;
+    sorted.find((row) => rowKey(row) === selectedId) ?? (productParam ? sorted.find((row) => row.productId === productParam) : undefined) ?? sorted[0] ?? null;
+  const selectedKey = selected ? rowKey(selected) : null;
 
   useEffect(() => {
     setOverrides({});
-  }, [selected?.id]);
+  }, [selectedKey]);
 
   const saved: Inputs = {
-    price: product?.price,
-    cost: product?.costOfGoods ?? undefined,
+    price: selected?.price ?? undefined,
+    cost: selected?.costOfGoods ?? undefined,
     shipping: selected?.shippingCost ?? 0,
     ads: selected?.adCostPerOrder ?? 0,
-    target: DEFAULT_TARGET_MARGIN,
+    target: report?.targetMarginPct ?? DEFAULT_TARGET_MARGIN,
   };
   const inputs: Inputs = {
     price: overrides.price ?? saved.price,
@@ -209,9 +218,15 @@ export const PricingScreen: React.FC = () => {
     void assistant.ask(PRICE_QUESTION, 'price_advice');
   };
 
-  const losing = profiles.filter((profile) => profile.netProfit < 0).length;
-  const avgMargin = profiles.length > 0 ? profiles.reduce((sum, profile) => sum + Number(profile.netMarginPct), 0) / profiles.length : 0;
-  const avgNet = profiles.length > 0 ? profiles.reduce((sum, profile) => sum + profile.netProfit, 0) / profiles.length : 0;
+  const avgMargin = report?.averageMarginPct === null || report?.averageMarginPct === undefined ? null : Number(report.averageMarginPct);
+  const avgNet = report?.averageProfitPerOrder ?? null;
+  const notes = report
+    ? [
+        report.missingCostCount > 0 ? `${report.missingCostCount} dòng chưa có giá vốn hoặc giá bán nên chưa tính được lãi.` : null,
+        report.unlistedCount > 0 ? `${report.unlistedCount} sản phẩm chưa gắn gian hàng nên chưa có trong bảng. Nhập file sản phẩm theo từng gian hàng để 22.11 biết phí sàn áp dụng.` : null,
+        report.truncated ? `Đang hiện ${report.rows.length} dòng đầu. Lọc theo gian hàng ở trang Sản phẩm để xem phần còn lại.` : null,
+      ].filter((note): note is string => note !== null)
+    : [];
 
   const result = trial.result;
   const rows = result ? rowsOf(result) : [];
@@ -232,54 +247,86 @@ export const PricingScreen: React.FC = () => {
           <Skeleton variant="rectangular" className="xl:col-span-6 h-[420px] rounded-[22px]" />
           <Skeleton variant="rectangular" className="xl:col-span-6 h-[420px] rounded-[22px]" />
         </div>
-      ) : profiles.length === 0 ? (
+      ) : failed || !report ? (
+        <div className="rounded-[22px] bg-white border border-brand-line">
+          <EmptyState
+            icon="cloud_off"
+            title="Chưa tải được bảng lãi"
+            description="Kiểm tra kết nối mạng rồi thử lại."
+            action={<Button onClick={() => setReload((value) => value + 1)}>Thử lại</Button>}
+          />
+        </div>
+      ) : sorted.length === 0 ? (
         <div className="rounded-[22px] bg-white border border-brand-line">
           <EmptyState
             icon="calculate"
-            title="Chưa có sản phẩm nào được tính chi phí"
-            description="Nhập giá vốn cho sản phẩm và kết nối gian hàng, 22.11 sẽ tự lấy phí sàn và vận chuyển để tính lợi nhuận từng đơn."
-            action={<Button onClick={() => navigate('/products')}>Nhập giá vốn sản phẩm</Button>}
+            title={report.unlistedCount > 0 ? 'Sản phẩm chưa gắn với gian hàng nào' : 'Chưa có sản phẩm để tính lãi'}
+            description={
+              report.unlistedCount > 0
+                ? 'Phí sàn khác nhau theo từng sàn, nên 22.11 cần biết sản phẩm bán ở gian hàng nào. Nhập file sản phẩm xuất từ Seller Center cho từng gian hàng.'
+                : 'Nhập file sản phẩm xuất từ Seller Center, có giá bán và giá vốn, để xem lãi từng đơn sau phí sàn.'
+            }
+            action={<Button onClick={() => navigate('/stores')}>Nhập file sản phẩm</Button>}
           />
         </div>
       ) : (
         <>
           <StatStrip
             items={[
-              { label: 'Sản phẩm đang lỗ', value: losing, suffix: `/${profiles.length}`, tone: losing > 0 ? 'bad' : 'default' },
-              { label: 'Biên lãi trung bình', value: pct(avgMargin), tone: avgMargin < 0 ? 'bad' : avgMargin < 15 ? 'warn' : 'good' },
-              { label: 'Lãi ròng trung bình mỗi đơn', value: formatVnd(Math.round(avgNet)) },
+              { label: 'Sản phẩm đang lỗ', value: report.losingCount, suffix: `/${report.pricedCount}`, tone: report.losingCount > 0 ? 'bad' : 'default' },
+              { label: 'Biên lãi trung bình', value: avgMargin === null ? '—' : pct(avgMargin), tone: avgMargin === null ? 'default' : avgMargin < 0 ? 'bad' : avgMargin < 15 ? 'warn' : 'good' },
+              { label: 'Lãi sau quảng cáo trung bình mỗi đơn', value: avgNet === null ? '—' : formatVnd(avgNet) },
             ]}
           />
+          {notes.length > 0 && (
+            <ul className="-mt-1 mb-5 flex flex-col gap-1 text-[13px] text-brand-muted" aria-label="Ghi chú bảng lãi">
+              {notes.map((note) => (
+                <li key={note} className="flex gap-2">
+                  <span className="material-symbols-outlined text-[16px] mt-px shrink-0" aria-hidden="true">info</span>
+                  <span>{note}</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12 items-start">
-            <SectionCard className="xl:col-span-5" title="Theo sản phẩm" description="Sắp xếp từ lãi thấp nhất. Chọn một dòng để tính chi tiết." bodyClassName="pb-2">
+            <SectionCard className="xl:col-span-5" title="Theo sản phẩm" description="Lãi sau phí sàn, thuế và quảng cáo, sắp từ thấp nhất. Chọn một dòng để tính chi tiết." bodyClassName="pb-2">
               <ul className="flex flex-col">
-                {sorted.map((profile) => {
-                  const tone = marginTone(Number(profile.netMarginPct));
-                  const active = selected?.id === profile.id;
+                {sorted.map((row) => {
+                  const key = rowKey(row);
+                  const priced = row.profitPerOrder !== null && row.marginPct !== null;
+                  const tone = marginTone(Number(row.marginPct ?? 0));
+                  const active = selectedKey === key;
                   return (
-                    <li key={profile.id}>
+                    <li key={key}>
                       <button
                         type="button"
-                        onClick={() => setSelectedId(profile.id)}
+                        onClick={() => setSelectedId(key)}
                         aria-pressed={active}
                         className={`w-full flex items-center gap-4 px-5 sm:px-6 py-3.5 text-left border-l-[3px] transition-colors cursor-pointer ${
                           active ? 'border-brand-ink bg-brand-paper' : 'border-transparent hover:bg-brand-paper/60'
                         }`}
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[14px] font-semibold text-brand-ink truncate">{profile.productName}</span>
+                          <span className="block text-[14px] font-semibold text-brand-ink truncate">{row.productName}</span>
                           <span className="block text-[12px] text-brand-muted truncate">
-                            {profile.productSku} · {profile.shopName}
+                            {row.productSku ? `${row.productSku} · ` : ''}
+                            {row.shopName}
                           </span>
                         </span>
-                        <span className="text-right shrink-0">
-                          <span className={`block text-[14px] font-semibold tabular-nums ${profile.netProfit < 0 ? 'text-brand-accent' : 'text-brand-ink'}`}>{formatVnd(profile.netProfit)}</span>
-                          <span className="block text-[12px] text-brand-muted">mỗi đơn</span>
-                        </span>
-                        <span className={`hidden sm:inline-flex shrink-0 w-[84px] justify-center h-7 rounded-full text-[12px] font-semibold items-center tabular-nums ${tone.chip}`}>
-                          {pct(Number(profile.netMarginPct))}
-                        </span>
+                        {priced ? (
+                          <>
+                            <span className="text-right shrink-0">
+                              <span className={`block text-[14px] font-semibold tabular-nums ${(row.profitPerOrder ?? 0) < 0 ? 'text-brand-accent' : 'text-brand-ink'}`}>{formatVnd(row.profitPerOrder ?? 0)}</span>
+                              <span className="block text-[12px] text-brand-muted">mỗi đơn</span>
+                            </span>
+                            <span className={`hidden sm:inline-flex shrink-0 w-[84px] justify-center h-7 rounded-full text-[12px] font-semibold items-center tabular-nums ${tone.chip}`}>
+                              {pct(Number(row.marginPct))}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="shrink-0 text-[12px] font-semibold text-warning">{row.price === null ? 'Chưa có giá bán' : 'Chưa có giá vốn'}</span>
+                        )}
                       </button>
                     </li>
                   );
@@ -352,7 +399,12 @@ export const PricingScreen: React.FC = () => {
                     {trial.error}
                   </p>
                 ) : !trialRequest ? (
-                  <p className="px-5 sm:px-6 py-6 text-[14px] text-brand-muted">Nhập giá bán và giá vốn để xem lãi từng đơn.</p>
+                  <div className="px-5 sm:px-6 py-6 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-[14px] text-brand-muted">Nhập thử giá bán và giá vốn ở trên để xem lãi từng đơn. Muốn lưu lại thì sửa trong trang sản phẩm.</p>
+                    <Button variant="outline" onClick={() => navigate(`/products/${selected.productId}/edit`)}>
+                      Mở trang sản phẩm
+                    </Button>
+                  </div>
                 ) : !result ? (
                   <div className="px-5 sm:px-6 py-5">
                     <Skeleton variant="rectangular" className="h-[260px] rounded-[18px]" />
