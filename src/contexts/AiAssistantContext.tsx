@@ -20,6 +20,7 @@ export interface AiPageContext {
   template?: AiTemplate;
   targets?: Record<string, AiApplyTarget>;
   priceInputs?: AiPriceInputs;
+  campaignId?: string;
 }
 
 export interface ResolvedPatch {
@@ -221,6 +222,7 @@ export const AiAssistantProvider: React.FC<{ children: React.ReactNode }> = ({ c
         template: templateOverride ?? template,
         screen: page?.screen ?? route.screen,
         priceInputs: page?.priceInputs,
+        campaignId: page?.campaignId,
       };
       const turn: AiTurn = {
         id: nextTurnId(),
@@ -384,9 +386,9 @@ export function useAiAssistant(): AiAssistantValue {
 
 export function useAiPageContext(context: AiPageContext): void {
   const { registerPage } = useAiAssistant();
-  const { screen, label, productId, shopId, template, targets, priceInputs } = context;
+  const { screen, label, productId, shopId, template, targets, priceInputs, campaignId } = context;
   useEffect(
-    () => registerPage({ screen, label, productId, shopId, template, targets, priceInputs }),
-    [registerPage, screen, label, productId, shopId, template, targets, priceInputs],
+    () => registerPage({ screen, label, productId, shopId, template, targets, priceInputs, campaignId }),
+    [registerPage, screen, label, productId, shopId, template, targets, priceInputs, campaignId],
   );
 }

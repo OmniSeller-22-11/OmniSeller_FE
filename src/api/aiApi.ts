@@ -103,6 +103,7 @@ export interface AskAiRequest {
   template?: AiTemplate;
   screen?: string;
   priceInputs?: AiPriceInputs;
+  campaignId?: string;
 }
 
 export interface AiPriceInputs {

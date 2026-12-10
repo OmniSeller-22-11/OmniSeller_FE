@@ -48,6 +48,8 @@ export const AI_FIELD_LABELS: Record<string, string> = {
   'product.name': 'Tên sản phẩm',
   'product.description': 'Mô tả',
   'product.price': 'Giá bán',
+  'campaign.target_roas': 'ROAS mục tiêu',
+  'campaign.daily_budget': 'Ngân sách mỗi ngày',
 };
 
 export const AI_METRIC_LABELS: Record<string, string> = {
@@ -72,6 +74,15 @@ export const AI_METRIC_LABELS: Record<string, string> = {
   'orders.delivered_rate_pct': 'Tỷ lệ giao thành công',
   'orders.data_span_days': 'Số ngày có dữ liệu',
   'text.selected_length': 'Độ dài đoạn chọn',
+  'pricing.profit_after_ads_pct_at_target_price': 'Biên sau quảng cáo ở giá mục tiêu',
+  'ads.daily_budget': 'Ngân sách mỗi ngày',
+  'ads.roas_short_window': 'ROAS 7 ngày',
+  'ads.roas_long_window': 'ROAS 30 ngày',
+  'ads.spend_short_window': 'Chi phí 7 ngày',
+  'ads.gmv_short_window': 'Doanh thu 7 ngày',
+  'ads.projected_daily_profit': 'Lãi dự kiến mỗi ngày',
+  'ads.budget_scale_down': 'Ngân sách giảm một bước',
+  'ads.budget_scale_up': 'Ngân sách tăng một bước',
 };
 
 export function evidenceLabel(reference: string | null): string | null {
@@ -81,6 +92,8 @@ export function evidenceLabel(reference: string | null): string | null {
   if (reference.startsWith('banned.')) return 'Quy định sàn';
   if (reference.startsWith('pricing.')) return 'Máy tính lãi';
   if (reference.startsWith('orders.')) return 'Đơn hàng';
+  if (reference.startsWith('ads.projected')) return 'Mô phỏng ngân sách';
+  if (reference.startsWith('ads.')) return 'Báo cáo quảng cáo';
   if (reference.startsWith('product')) return 'Sản phẩm';
   if (reference.startsWith('text.')) return 'Đoạn chọn';
   if (reference === 'shop') return 'Gian hàng';
