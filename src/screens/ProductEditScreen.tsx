@@ -29,6 +29,7 @@ function toForm(product: ProductDto): ProductRequest {
     stock: product.stock,
     images: product.images,
     tags: product.tags,
+    leadTimeDays: product.leadTimeDays ?? undefined,
   };
 }
 
@@ -126,11 +127,12 @@ export const ProductEditScreen: React.FC = () => {
   }, [dirty]);
 
   const errors = useMemo(() => {
-    const result: Partial<Record<'name' | 'price' | 'stock' | 'description', string>> = {};
+    const result: Partial<Record<'name' | 'price' | 'stock' | 'description' | 'leadTimeDays', string>> = {};
     if (!form.name.trim()) result.name = 'Nhập tên sản phẩm.';
     else if (form.name.length > NAME_MAX) result.name = `Tên dài quá ${NAME_MAX} ký tự, Shopee sẽ cắt bớt.`;
     if (!form.price || form.price <= 0) result.price = 'Giá bán phải lớn hơn 0.';
     if (form.stock < 0 || Number.isNaN(form.stock)) result.stock = 'Tồn kho không được âm.';
+    if (form.leadTimeDays !== undefined && (form.leadTimeDays < 1 || form.leadTimeDays > 180)) result.leadTimeDays = 'Thời gian nhập hàng từ 1 đến 180 ngày.';
     if ((form.description ?? '').length > DESCRIPTION_MAX) result.description = `Mô tả dài quá ${DESCRIPTION_MAX} ký tự.`;
     return result;
   }, [form]);
@@ -369,6 +371,19 @@ export const ProductEditScreen: React.FC = () => {
                         value={form.stock}
                         onValueChange={(value) => setForm((current) => ({ ...current, stock: value ?? 0 }))}
                         className="pr-12"
+                      />
+                    )}
+                  </Field>
+                  <Field label="Thời gian nhập hàng" error={showError('leadTimeDays')} hint="Từ lúc đặt hàng đến khi về kho. 22.11 dùng số này để nhắc nhập kịp trước khi hết hàng, để trống thì dùng mức mặc định.">
+                    {({ id, describedBy, invalid }) => (
+                      <MoneyInput
+                        id={id}
+                        aria-describedby={describedBy}
+                        invalid={invalid}
+                        suffix="ngày"
+                        value={form.leadTimeDays}
+                        onValueChange={(value) => setForm((current) => ({ ...current, leadTimeDays: value }))}
+                        className="pr-14"
                       />
                     )}
                   </Field>

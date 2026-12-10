@@ -18,6 +18,7 @@ export interface ProductDto {
   status: string;
   createdAt: string;
   updatedAt: string;
+  leadTimeDays: number | null;
 }
 
 export interface ProductRequest {
@@ -31,6 +32,7 @@ export interface ProductRequest {
   stock: number;
   images?: string[];
   tags?: string[];
+  leadTimeDays?: number;
 }
 
 export interface PageResponse<T> {
