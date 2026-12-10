@@ -74,16 +74,42 @@ export interface AiInteractionResponse {
   dismissReason: string | null;
 }
 
+export interface RadarEvidence {
+  type: string;
+  title: string;
+  impactWeekly: number;
+  confidence: number;
+  basis: string;
+}
+
 export interface AiReminderResponse {
   id: string;
-  reminderType: 'ads_below_breakeven' | 'stock_low' | 'missing_keywords';
+  reminderType:
+    | 'ads_below_breakeven'
+    | 'stock_low'
+    | 'missing_keywords'
+    | 'price_below_breakeven'
+    | 'promotion_negative_margin'
+    | 'listing_violation'
+    | 'shop_sync';
   severity: 'critical' | 'warning' | 'info';
   targetProductId: string | null;
   title: string;
   subtitle: string | null;
   actionLabel: string | null;
-  status: 'open' | 'dismissed' | 'resolved';
+  status: 'open' | 'snoozed' | 'dismissed' | 'resolved';
   createdAt: string;
+  resolvedAt?: string | null;
+  shopId?: string | null;
+  targetKey?: string | null;
+  impactWeekly?: number | null;
+  confidence?: number | null;
+  score?: number | null;
+  impactBasis?: string | null;
+  suggestion?: string | null;
+  actionPath?: string | null;
+  signals?: RadarEvidence[];
+  snoozedUntil?: string | null;
 }
 
 export interface PageResponse<T> {
@@ -163,4 +189,10 @@ export const aiApi = {
 
   resolveReminder: (id: string) =>
     api.patch<ApiResponse<void>>(`/ai/reminders/${id}/resolve`),
+
+  snoozeReminder: (id: string, days: number) =>
+    api.patch<ApiResponse<AiReminderResponse>>(`/ai/reminders/${id}/snooze`, { days }),
+
+  scanReminders: (workspaceId: string) =>
+    api.post<ApiResponse<AiReminderResponse[]>>(`/workspaces/${workspaceId}/ai/reminders/scan`),
 };

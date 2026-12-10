@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
 import { costProfileApi, type CostProfileDto } from '../api/costProfileApi';
@@ -113,6 +113,8 @@ export const PricingScreen: React.FC = () => {
   const [profiles, setProfiles] = useState<CostProfileDto[]>([]);
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchParams] = useSearchParams();
+  const productParam = searchParams.get('product');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [overrides, setOverrides] = useState<Overrides>({});
 
@@ -127,7 +129,8 @@ export const PricingScreen: React.FC = () => {
 
   const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
   const sorted = useMemo(() => [...profiles].sort((a, b) => a.netMarginPct - b.netMarginPct), [profiles]);
-  const selected = sorted.find((profile) => profile.id === selectedId) ?? sorted[0] ?? null;
+  const selected =
+    sorted.find((profile) => profile.id === selectedId) ?? (productParam ? sorted.find((profile) => profile.productId === productParam) : undefined) ?? sorted[0] ?? null;
   const product = selected ? productById.get(selected.productId) : undefined;
 
   useEffect(() => {

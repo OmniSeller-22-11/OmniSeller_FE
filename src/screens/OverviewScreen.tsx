@@ -54,7 +54,7 @@ export const OverviewScreen: React.FC = () => {
   const reduceMotion = useReducedMotion();
   const { workspace, user } = useAuth();
   const { shops, openReminders, subscription, loaded: signalsLoaded } = useWorkspaceSignals();
-  const { dismissingId, dismiss, act } = useReminderActions();
+  const { dismissingId, dismiss, snooze, act } = useReminderActions();
   const [summary, setSummary] = useState<ReportSummaryDto | null>(null);
   const [daily, setDaily] = useState<DailyBreakdownDto[]>([]);
   const [productCount, setProductCount] = useState<number | null>(null);
@@ -344,8 +344,12 @@ export const OverviewScreen: React.FC = () => {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <SectionCard
           className="xl:col-span-7"
-          title="Việc cần xử lý"
-          description={openReminders.length > 0 ? `Trợ lý AI tìm thấy ${openReminders.length} việc nên làm hôm nay` : 'Trợ lý AI theo dõi tồn kho, quảng cáo và nội dung giúp bạn'}
+          title="Việc nên làm hôm nay"
+          description={
+            openReminders.length > 0
+              ? `${openReminders.length} việc, xếp theo số tiền đang mất mỗi tuần`
+              : 'Radar canh quảng cáo, tồn kho, giá, khuyến mãi, nội dung và kết nối gian hàng'
+          }
           action={
             <Button variant="ghost" size="sm" onClick={() => navigate('/ai-tasks')}>
               Xem tất cả
@@ -368,12 +372,12 @@ export const OverviewScreen: React.FC = () => {
                 <p className="text-[13px] text-brand-muted">
                   {shops.length === 0
                     ? 'Kết nối gian hàng để Trợ lý AI bắt đầu canh tồn kho, quảng cáo và nội dung.'
-                    : 'Chưa có tồn kho thấp, quảng cáo lỗ hay nội dung thiếu từ khóa.'}
+                    : 'Chưa thấy quảng cáo lỗ, hàng sắp hết, SKU bán dưới hoà vốn hay kết nối lỗi.'}
                 </p>
               </div>
             </div>
           ) : (
-            <ReminderList reminders={openReminders} limit={5} dismissingId={dismissingId} onAction={act} onDismiss={dismiss} />
+            <ReminderList reminders={openReminders} limit={5} dismissingId={dismissingId} onAction={act} onDismiss={dismiss} onSnooze={snooze} />
           )}
         </SectionCard>
 

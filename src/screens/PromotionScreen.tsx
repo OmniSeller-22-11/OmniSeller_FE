@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { promotionApi, type PromotionDto } from '../api/promotionApi';
 import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
@@ -59,7 +59,14 @@ export const PromotionScreen: React.FC = () => {
   const [tab, setTab] = useState<Tab>('active');
   const [formOpen, setFormOpen] = useState(false);
   const [now] = useState(() => Date.now());
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(() => searchParams.get('promotion'));
+
+  useEffect(() => {
+    const target = searchParams.get('promotion');
+    if (loading || !target) return;
+    document.getElementById(`promotion-${target}`)?.scrollIntoView({ block: 'start' });
+  }, [loading, searchParams]);
 
   const load = useCallback(() => {
     if (!workspace) return;
@@ -169,7 +176,7 @@ export const PromotionScreen: React.FC = () => {
                 const open = openId === promotion.id;
                 const losing = (promotion.lossSkuCount ?? 0) > 0;
                 return (
-                  <li key={promotion.id} className={`rounded-[22px] bg-white border p-5 shadow-[0_16px_36px_-30px_rgba(20,20,20,0.4)] flex flex-col ${losing ? 'border-brand-accent/40' : 'border-brand-line'}`}>
+                  <li key={promotion.id} id={`promotion-${promotion.id}`} className={`scroll-mt-24 rounded-[22px] bg-white border p-5 shadow-[0_16px_36px_-30px_rgba(20,20,20,0.4)] flex flex-col ${losing ? 'border-brand-accent/40' : 'border-brand-line'}`}>
                     <div className="flex items-start gap-3.5">
                       <span className="w-11 h-11 shrink-0 rounded-[13px] bg-brand-ink text-brand-kraft flex items-center justify-center">
                         <span className="material-symbols-outlined text-[22px]">{type.icon}</span>

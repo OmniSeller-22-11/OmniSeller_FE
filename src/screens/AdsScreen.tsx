@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
 import { adsApi, type AdCampaignDto, type CampaignHealth } from '../api/adsApi';
@@ -66,8 +66,15 @@ export const AdsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [reload, setReload] = useState(0);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(() => searchParams.get('campaign'));
   const [importOpen, setImportOpen] = useState(false);
+
+  useEffect(() => {
+    const target = searchParams.get('campaign');
+    if (loading || !target) return;
+    document.getElementById(`campaign-${target}`)?.scrollIntoView({ block: 'start' });
+  }, [loading, searchParams]);
 
   useEffect(() => {
     if (!workspace) return;
@@ -161,7 +168,7 @@ export const AdsScreen: React.FC = () => {
               const open = openId === campaign.id;
               const roas7 = campaign.roasActual;
               return (
-                <li key={campaign.id} className={`rounded-[22px] bg-white border p-5 sm:p-6 shadow-[0_16px_36px_-30px_rgba(20,20,20,0.4)] ${health.border}`}>
+                <li key={campaign.id} id={`campaign-${campaign.id}`} className={`scroll-mt-24 rounded-[22px] bg-white border p-5 sm:p-6 shadow-[0_16px_36px_-30px_rgba(20,20,20,0.4)] ${health.border}`}>
                   <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
                     <div className="flex items-start gap-3.5 lg:w-[36%] min-w-0">
                       <ChannelMark channel={channel} />
