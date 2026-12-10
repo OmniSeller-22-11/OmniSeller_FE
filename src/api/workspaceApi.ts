@@ -36,6 +36,7 @@ export interface MembershipResponseDto {
   permissions: PermissionSetDto;
   inviteExpiresAt: string | null;
   inviteUrl: string | null;
+  inviteEmailSent?: boolean | null;
 }
 
 export interface InviteMemberRequest {

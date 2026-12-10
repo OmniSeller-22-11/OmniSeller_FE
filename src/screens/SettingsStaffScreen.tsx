@@ -90,6 +90,7 @@ export const SettingsStaffScreen: React.FC = () => {
   const [inviteSubmitted, setInviteSubmitted] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [inviteResult, setInviteResult] = useState<{ emailSent: boolean; expiresAt: string | null } | null>(null);
   const [draftRole, setDraftRole] = useState<'manager' | 'staff'>('staff');
   const [draftShops, setDraftShops] = useState<string[]>([]);
   const [draftAllShops, setDraftAllShops] = useState(true);
@@ -126,13 +127,18 @@ export const SettingsStaffScreen: React.FC = () => {
     setDraftShops(member.shopAccess.map((access) => access.shopId));
   };
 
-  const copyLink = async (link: string) => {
+  const writeClipboard = async (link: string): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(link);
-      toast('success', 'Đã sao chép link mời.');
+      return true;
     } catch {
-      toast('info', 'Trình duyệt chặn sao chép, hãy chọn link và sao chép thủ công.');
+      return false;
     }
+  };
+
+  const copyLink = async (link: string) => {
+    if (await writeClipboard(link)) toast('success', 'Đã sao chép link mời.');
+    else toast('info', 'Trình duyệt chặn sao chép, hãy chọn link và sao chép thủ công.');
   };
 
   const resend = async (member: MembershipResponseDto) => {
@@ -140,10 +146,15 @@ export const SettingsStaffScreen: React.FC = () => {
     try {
       const res = await workspaceApi.resendInvite(workspace.id, member.id);
       const link = res.data.data.inviteUrl;
-      if (link) await copyLink(link);
+      const copied = link ? await writeClipboard(link) : false;
+      if (res.data.data.inviteEmailSent) {
+        toast('success', `Đã gửi lại email mời tới ${member.email}.${copied ? ' Link mới cũng đã được sao chép.' : ''}`);
+      } else {
+        toast('warning', copied ? 'Chưa gửi được email. Link mới đã được sao chép, hãy gửi cho nhân viên.' : 'Chưa gửi được email. Mở lại lời mời để lấy link mới.');
+      }
       load();
     } catch {
-      toast('error', 'Chưa tạo được link mời mới. Thử lại sau ít phút.');
+      toast('error', 'Chưa gửi lại được lời mời. Thử lại sau ít phút.');
     }
   };
 
@@ -191,6 +202,7 @@ export const SettingsStaffScreen: React.FC = () => {
       const allShops = inviteShops.length === shops.length;
       const res = await workspaceApi.inviteMember(workspace.id, { email: inviteEmail.trim(), role: inviteRole, shopIds: allShops ? [] : inviteShops });
       setInviteLink(res.data.data.inviteUrl);
+      setInviteResult({ emailSent: Boolean(res.data.data.inviteEmailSent), expiresAt: res.data.data.inviteExpiresAt });
       load();
     } catch {
       toast('error', 'Chưa gửi được lời mời. Kiểm tra số chỗ trong gói hoặc thử lại.');
@@ -224,6 +236,7 @@ export const SettingsStaffScreen: React.FC = () => {
               setInviteShops(shops.map((shop) => shop.id));
               setInviteSubmitted(false);
               setInviteLink(null);
+              setInviteResult(null);
               setInviteOpen(true);
             }}
             leftIcon={<span className="material-symbols-outlined text-[19px]">person_add</span>}
@@ -310,7 +323,7 @@ export const SettingsStaffScreen: React.FC = () => {
                   </span>
                   {editable && pending && (
                     <Button variant="ghost" size="sm" onClick={() => resend(member)}>
-                      Sao chép link mới
+                      Gửi lại lời mời
                     </Button>
                   )}
                   {editable && (
@@ -446,7 +459,7 @@ export const SettingsStaffScreen: React.FC = () => {
       <Modal
         open={inviteOpen}
         onClose={() => !inviting && setInviteOpen(false)}
-        title={inviteLink ? 'Gửi link mời' : 'Mời nhân viên'}
+        title={inviteLink ? (inviteResult?.emailSent ? 'Đã gửi email mời' : 'Gửi link mời') : 'Mời nhân viên'}
         size="md"
         footer={
           inviteLink ? (
@@ -464,7 +477,7 @@ export const SettingsStaffScreen: React.FC = () => {
                 Hủy
               </Button>
               <Button onClick={submitInvite} isLoading={inviting} disabled={seatsFull || (shops.length > 0 && inviteShops.length === 0)}>
-                Tạo link mời
+                Gửi lời mời
               </Button>
             </>
           )
@@ -472,15 +485,24 @@ export const SettingsStaffScreen: React.FC = () => {
       >
         {inviteLink ? (
           <div className="flex flex-col gap-3">
-            <p className="text-[14px] text-brand-ink">
-              Gửi link này cho <span className="font-semibold">{inviteEmail.trim()}</span> qua Zalo hoặc email. Link chỉ dùng được một lần và hết hạn sau 7 ngày.
+            {inviteResult?.emailSent ? (
+              <p className="text-[14px] text-brand-ink">
+                Đã gửi email mời tới <span className="font-semibold">{inviteEmail.trim()}</span>. Nếu họ không thấy email, nhắc kiểm tra mục Spam hoặc gửi link dưới đây qua Zalo.
+              </p>
+            ) : (
+              <p className="text-[14px] text-brand-ink">
+                Chưa gửi được email tự động. Gửi link này cho <span className="font-semibold">{inviteEmail.trim()}</span> qua Zalo hoặc email.
+              </p>
+            )}
+            <p className="text-[13px] text-brand-muted">
+              Link chỉ dùng được một lần{inviteResult?.expiresAt ? `, hết hạn lúc ${new Date(inviteResult.expiresAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}` : ''}.
             </p>
             <input readOnly value={inviteLink} onFocus={(event) => event.currentTarget.select()} aria-label="Link mời" className={fieldClass(false, 'h-11 px-3.5 text-[13px]')} />
           </div>
         ) : (
         <div className="flex flex-col gap-5">
           {seatsFull && <p className="rounded-[14px] bg-warning-container px-4 py-3 text-[13px] text-brand-ink">Gói hiện tại đã đủ {seatLimit} tài khoản. Nâng gói trong tab Gói dịch vụ để mời thêm.</p>}
-          <Field label="Email" error={inviteSubmitted ? emailError : null} hint="Bạn sẽ nhận link mời để gửi cho người này. Họ đặt mật khẩu và vào thẳng workspace.">
+          <Field label="Email" error={inviteSubmitted ? emailError : null} hint="22.11 gửi email kèm link mời, bạn cũng nhận link để gửi qua Zalo. Họ đặt mật khẩu và vào thẳng workspace.">
             {({ id, describedBy, invalid }) => (
               <input
                 id={id}
