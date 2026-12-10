@@ -30,7 +30,7 @@ export const AiTasksScreen: React.FC = () => {
   const reduceMotion = useReducedMotion();
   const { toast } = useToast();
   const { openReminders, loaded, subscription, refreshSubscription } = useWorkspaceSignals();
-  const { dismissingId, dismiss, snooze, act, rescan, scanning } = useReminderActions();
+  const { dismissingId, openingId, dismiss, snooze, act, rescan, scanning } = useReminderActions();
   const { ask, recordAction } = useAiCopilot();
   const [filter, setFilter] = useState<SeverityFilter>('all');
   const [question, setQuestion] = useState('');
@@ -157,7 +157,7 @@ export const AiTasksScreen: React.FC = () => {
           ) : visible.length === 0 ? (
             <p className="py-8 text-center text-[14px] text-brand-muted">Không có việc nào ở mức này.</p>
           ) : (
-            <ReminderList reminders={visible} dismissingId={dismissingId} onAction={act} onDismiss={dismiss} onSnooze={snooze} />
+            <ReminderList reminders={visible} dismissingId={dismissingId} openingId={openingId} onAction={act} onDismiss={dismiss} onSnooze={snooze} />
           )}
         </SectionCard>
 

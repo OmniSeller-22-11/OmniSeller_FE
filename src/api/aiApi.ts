@@ -144,6 +144,7 @@ export interface AiReminderResponse {
   actionPath?: string | null;
   signals?: RadarEvidence[];
   snoozedUntil?: string | null;
+  prepared?: boolean;
 }
 
 export interface PageResponse<T> {
@@ -226,6 +227,9 @@ export const aiApi = {
 
   snoozeReminder: (id: string, days: number) =>
     api.patch<ApiResponse<AiReminderResponse>>(`/ai/reminders/${id}/snooze`, { days }),
+
+  openReminder: (workspaceId: string, id: string) =>
+    api.post<ApiResponse<AiInteractionResponse | null>>(`/workspaces/${workspaceId}/ai/reminders/${id}/open`),
 
   getHealthReport: (workspaceId: string) =>
     api.get<ApiResponse<HealthReportResponse>>(`/workspaces/${workspaceId}/ai/health-report`),

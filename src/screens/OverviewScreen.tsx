@@ -54,7 +54,7 @@ export const OverviewScreen: React.FC = () => {
   const reduceMotion = useReducedMotion();
   const { workspace, user } = useAuth();
   const { shops, openReminders, subscription, loaded: signalsLoaded } = useWorkspaceSignals();
-  const { dismissingId, dismiss, snooze, act } = useReminderActions();
+  const { dismissingId, openingId, dismiss, snooze, act } = useReminderActions();
   const [summary, setSummary] = useState<ReportSummaryDto | null>(null);
   const [daily, setDaily] = useState<DailyBreakdownDto[]>([]);
   const [productCount, setProductCount] = useState<number | null>(null);
@@ -377,7 +377,7 @@ export const OverviewScreen: React.FC = () => {
               </div>
             </div>
           ) : (
-            <ReminderList reminders={openReminders} limit={5} dismissingId={dismissingId} onAction={act} onDismiss={dismiss} onSnooze={snooze} />
+            <ReminderList reminders={openReminders} limit={5} dismissingId={dismissingId} openingId={openingId} onAction={act} onDismiss={dismiss} onSnooze={snooze} />
           )}
         </SectionCard>
 

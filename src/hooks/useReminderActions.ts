@@ -4,6 +4,7 @@ import { aiApi, type AiReminderResponse } from '../api/aiApi';
 import { useAuth } from './useAuth';
 import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
 import { useToast } from '../components/ui/Toast';
+import { useAiAssistant } from '../contexts/AiAssistantContext';
 
 const FALLBACK_PATH: Partial<Record<AiReminderResponse['reminderType'], string>> = {
   ads_below_breakeven: '/ads',
@@ -17,7 +18,9 @@ export function useReminderActions() {
   const { toast } = useToast();
   const { workspace } = useAuth();
   const { refreshReminders } = useWorkspaceSignals();
+  const { restore } = useAiAssistant();
   const [dismissingId, setDismissingId] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
   const dismiss = useCallback(
@@ -53,12 +56,28 @@ export function useReminderActions() {
   );
 
   const act = useCallback(
-    (reminder: AiReminderResponse) => {
-      if (reminder.actionPath) navigate(reminder.actionPath);
-      else if (reminder.targetProductId) navigate(`/products/${reminder.targetProductId}/edit`);
-      else navigate(FALLBACK_PATH[reminder.reminderType] ?? '/products');
+    async (reminder: AiReminderResponse) => {
+      const path = reminder.actionPath
+        ?? (reminder.targetProductId ? `/products/${reminder.targetProductId}/edit` : FALLBACK_PATH[reminder.reminderType] ?? '/products');
+      if (!reminder.prepared || !workspace) {
+        navigate(path);
+        return;
+      }
+      setOpeningId(reminder.id);
+      try {
+        const res = await aiApi.openReminder(workspace.id, reminder.id);
+        navigate(path);
+        const interaction = res.data.data;
+        if (interaction) restore(interaction);
+        else toast('info', 'Số liệu vừa đổi nên câu trả lời soạn sẵn không còn khớp. Bấm Hỏi AI trên trang này để có câu trả lời mới.');
+      } catch {
+        navigate(path);
+        toast('error', 'Chưa mở được câu trả lời AI soạn sẵn. Bạn vẫn có thể hỏi AI ngay trên trang này.');
+      } finally {
+        setOpeningId(null);
+      }
     },
-    [navigate],
+    [navigate, workspace, restore, toast],
   );
 
   const rescan = useCallback(async () => {
@@ -74,5 +93,5 @@ export function useReminderActions() {
     }
   }, [workspace, refreshReminders, toast]);
 
-  return { dismissingId, dismiss, snooze, act, rescan, scanning };
+  return { dismissingId, openingId, dismiss, snooze, act, rescan, scanning };
 }

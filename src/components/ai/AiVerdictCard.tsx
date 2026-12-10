@@ -175,7 +175,7 @@ export const AiVerdictCard: React.FC<AiVerdictCardProps> = ({ turn, onPreview, o
             <section key={`${suggestion.title}-${index}`} className={`rounded-[14px] p-3.5 flex flex-col gap-2 ${applied ? 'bg-success-container/50' : 'bg-brand-paper'}`}>
               <div className="flex items-start justify-between gap-3">
                 <h3 className="text-[14px] font-semibold text-brand-ink">{suggestion.title}</h3>
-                {suggestion.impact_vnd !== null && (
+                {suggestion.impact_vnd != null && (
                   <span className="shrink-0 inline-flex items-center h-6 px-2 rounded-full bg-white text-[12px] font-semibold text-success tabular-nums">
                     {suggestion.impact_vnd >= 0 ? '+' : ''}
                     {formatVnd(suggestion.impact_vnd)}/đơn

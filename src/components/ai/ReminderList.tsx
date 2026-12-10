@@ -34,6 +34,7 @@ const SNOOZE_DAYS = [1, 3, 7];
 interface ReminderListProps {
   reminders: AiReminderResponse[];
   dismissingId: string | null;
+  openingId?: string | null;
   onAction: (reminder: AiReminderResponse) => void;
   onDismiss: (reminder: AiReminderResponse) => void;
   onSnooze?: (reminder: AiReminderResponse, days: number) => void;
@@ -42,7 +43,7 @@ interface ReminderListProps {
 
 const percent = (value: number | null | undefined): string => (value == null ? '' : `${Math.round(value * 100)}%`);
 
-export const ReminderList: React.FC<ReminderListProps> = ({ reminders, dismissingId, onAction, onDismiss, onSnooze, limit }) => {
+export const ReminderList: React.FC<ReminderListProps> = ({ reminders, dismissingId, openingId = null, onAction, onDismiss, onSnooze, limit }) => {
   const reduceMotion = useReducedMotion();
   const [snoozingId, setSnoozingId] = useState<string | null>(null);
   const visible = limit ? reminders.slice(0, limit) : reminders;
@@ -52,6 +53,7 @@ export const ReminderList: React.FC<ReminderListProps> = ({ reminders, dismissin
         {visible.map((reminder) => {
           const severity = REMINDER_SEVERITY[reminder.severity] ?? REMINDER_SEVERITY.info;
           const busy = dismissingId === reminder.id;
+          const opening = openingId === reminder.id;
           const money = reminder.impactWeekly != null && reminder.impactWeekly > 0;
           const extra = (reminder.signals ?? []).slice(1);
           return (
@@ -113,10 +115,19 @@ export const ReminderList: React.FC<ReminderListProps> = ({ reminders, dismissin
                   <button
                     type="button"
                     onClick={() => onAction(reminder)}
-                    className="h-9 px-3.5 rounded-full bg-brand-ink text-brand-paper text-[13px] font-semibold hover:bg-[#2E2924] cursor-pointer whitespace-nowrap"
+                    disabled={opening}
+                    aria-busy={opening}
+                    className="h-9 px-3.5 rounded-full bg-brand-ink text-brand-paper text-[13px] font-semibold hover:bg-[#2E2924] disabled:opacity-70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"
                   >
+                    {opening && <span className="material-symbols-outlined text-[17px] animate-spin motion-reduce:animate-none">progress_activity</span>}
                     {reminder.actionLabel || REMINDER_DEFAULT_ACTION[reminder.reminderType] || 'Xử lý'}
                   </button>
+                  {reminder.prepared && (
+                    <span className="inline-flex items-center gap-1 h-9 px-2.5 rounded-full bg-brand-sand text-[12px] font-semibold text-brand-ink" title="Bấm nút bên cạnh để mở câu trả lời AI đã viết sẵn cho việc này, không tốn lượt hỏi">
+                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">auto_awesome</span>
+                      AI đã soạn câu trả lời
+                    </span>
+                  )}
                   {onSnooze &&
                     (snoozingId === reminder.id ? (
                       <div role="group" aria-label={`Hoãn: ${reminder.title}`} className="flex items-center gap-1">
