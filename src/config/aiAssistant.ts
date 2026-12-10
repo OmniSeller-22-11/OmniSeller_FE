@@ -50,6 +50,8 @@ export const AI_FIELD_LABELS: Record<string, string> = {
   'product.price': 'Giá bán',
   'campaign.target_roas': 'ROAS mục tiêu',
   'campaign.daily_budget': 'Ngân sách mỗi ngày',
+  'promotion.discount_value': 'Mức giảm',
+  'promotion.max_discount': 'Giảm tối đa',
 };
 
 export const AI_METRIC_LABELS: Record<string, string> = {
@@ -83,6 +85,12 @@ export const AI_METRIC_LABELS: Record<string, string> = {
   'ads.projected_daily_profit': 'Lãi dự kiến mỗi ngày',
   'ads.budget_scale_down': 'Ngân sách giảm một bước',
   'ads.budget_scale_up': 'Ngân sách tăng một bước',
+  'promo.loss_sku_count': 'SKU lỗ sau khuyến mãi',
+  'promo.low_sku_count': 'SKU dưới biên mục tiêu',
+  'promo.worst_profit_after': 'Lãi thấp nhất sau khuyến mãi',
+  'promo.safe_discount_value': 'Mức giảm an toàn',
+  'promo.safe_max_discount': 'Giảm tối đa an toàn',
+  'promo.max_budget': 'Chi khuyến mãi tối đa',
 };
 
 export function evidenceLabel(reference: string | null): string | null {
@@ -94,6 +102,7 @@ export function evidenceLabel(reference: string | null): string | null {
   if (reference.startsWith('orders.')) return 'Đơn hàng';
   if (reference.startsWith('ads.projected')) return 'Mô phỏng ngân sách';
   if (reference.startsWith('ads.')) return 'Báo cáo quảng cáo';
+  if (reference.startsWith('promo.')) return 'Mô phỏng khuyến mãi';
   if (reference.startsWith('product')) return 'Sản phẩm';
   if (reference.startsWith('text.')) return 'Đoạn chọn';
   if (reference === 'shop') return 'Gian hàng';

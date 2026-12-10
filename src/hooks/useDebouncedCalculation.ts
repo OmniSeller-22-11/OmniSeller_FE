@@ -15,6 +15,7 @@ export interface Calculation<T> {
 export function useDebouncedCalculation<Req, Res>(
   request: Req | null,
   run: (workspaceId: string, body: Req, signal: AbortSignal) => Promise<Res>,
+  debounceMs = DEBOUNCE_MS,
 ): Calculation<Res> {
   const { workspace } = useAuth();
   const [result, setResult] = useState<Res | null>(null);
@@ -49,12 +50,12 @@ export function useDebouncedCalculation<Req, Res>(
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
         });
-    }, DEBOUNCE_MS);
+    }, debounceMs);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [workspace, key, run]);
+  }, [workspace, key, run, debounceMs]);
 
   return { result, loading, error };
 }

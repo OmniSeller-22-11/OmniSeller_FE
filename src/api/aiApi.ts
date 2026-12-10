@@ -104,6 +104,7 @@ export interface AskAiRequest {
   screen?: string;
   priceInputs?: AiPriceInputs;
   campaignId?: string;
+  promotionId?: string;
 }
 
 export interface AiPriceInputs {

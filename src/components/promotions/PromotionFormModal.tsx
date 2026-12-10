@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { PromotionRequest } from '../../api/promotionApi';
+import type { PromotionRequest, PromotionSimulationRequest } from '../../api/promotionApi';
 import type { ShopResponseDto } from '../../api/shopApi';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Field, MoneyInput, fieldClass } from '../ui/Field';
 import { ChannelMark } from '../shared/ChannelMark';
 import { formatVnd } from '../../utils/format';
+import { usePromotionSimulation } from '../../hooks/usePromotionSimulation';
+import { PromotionSimulationView } from './PromotionSimulationView';
 
 interface PromotionFormModalProps {
   open: boolean;
@@ -34,6 +36,8 @@ export const PromotionFormModal: React.FC<PromotionFormModalProps> = ({ open, sh
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [shopIds, setShopIds] = useState<string[]>([]);
+  const [usageLimit, setUsageLimit] = useState<number | undefined>(undefined);
+  const [platformVoucherCost, setPlatformVoucherCost] = useState<number | undefined>(undefined);
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -48,6 +52,8 @@ export const PromotionFormModal: React.FC<PromotionFormModalProps> = ({ open, sh
     setDiscountValue(10);
     setMaxDiscount(undefined);
     setMinOrderValue(undefined);
+    setUsageLimit(undefined);
+    setPlatformVoucherCost(undefined);
     setStartsAt(toLocalInput(start));
     setEndsAt(toLocalInput(end));
     setShopIds(shops.map((shop) => shop.id));
@@ -72,6 +78,24 @@ export const PromotionFormModal: React.FC<PromotionFormModalProps> = ({ open, sh
     return `${amount}${cap}${min}`;
   }, [discountValue, discountMode, maxDiscount, minOrderValue]);
 
+  const simulationRequest = useMemo<PromotionSimulationRequest | null>(() => {
+    if (!open || !discountValue || discountValue <= 0 || shopIds.length === 0) return null;
+    return {
+      promoType,
+      discountMode,
+      discountValue,
+      maxDiscount: discountMode === 'percent' ? maxDiscount : undefined,
+      minOrderValue,
+      usageLimit,
+      platformVoucherCost,
+      startsAt: startsAt ? new Date(startsAt).toISOString() : undefined,
+      endsAt: endsAt ? new Date(endsAt).toISOString() : undefined,
+      shopId: shopIds[0],
+    };
+  }, [open, promoType, discountMode, discountValue, maxDiscount, minOrderValue, usageLimit, platformVoucherCost, startsAt, endsAt, shopIds]);
+  const simulation = usePromotionSimulation(simulationRequest);
+  const firstShop = shops.find((shop) => shop.id === shopIds[0]);
+
   const submit = async () => {
     setSubmitted(true);
     if (Object.keys(errors).length > 0 || !discountValue) return;
@@ -86,6 +110,8 @@ export const PromotionFormModal: React.FC<PromotionFormModalProps> = ({ open, sh
         startsAt: new Date(startsAt).toISOString(),
         endsAt: new Date(endsAt).toISOString(),
         appliedShopIds: shopIds,
+        usageLimit,
+        platformVoucherCost,
       });
       if (ok) onClose();
     } finally {
@@ -174,7 +200,31 @@ export const PromotionFormModal: React.FC<PromotionFormModalProps> = ({ open, sh
           <Field label="Đơn tối thiểu" hint="Để trống để áp dụng cho mọi đơn">
             {({ id, describedBy }) => <MoneyInput id={id} aria-describedby={describedBy} value={minOrderValue} onValueChange={setMinOrderValue} />}
           </Field>
+          <Field label="Giới hạn lượt dùng" hint="Đặt trần để biết tổng chi khuyến mãi">
+            {({ id, describedBy }) => <MoneyInput id={id} aria-describedby={describedBy} suffix="lượt" value={usageLimit} onValueChange={setUsageLimit} />}
+          </Field>
+          <Field label="Phần voucher sàn shop chịu mỗi đơn" hint="Khi chương trình chồng thêm voucher sàn có đồng tài trợ" className="sm:col-span-2">
+            {({ id, describedBy }) => <MoneyInput id={id} aria-describedby={describedBy} value={platformVoucherCost} onValueChange={setPlatformVoucherCost} />}
+          </Field>
         </div>
+
+        <section aria-label="Lãi từng SKU sau khuyến mãi" className="rounded-[18px] border border-brand-line bg-brand-paper/50 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="text-[14px] font-semibold text-brand-ink">Lãi từng SKU sau khuyến mãi</h3>
+            {firstShop && <span className="text-[12px] text-brand-muted">Theo bảng phí {firstShop.shopName}</span>}
+          </div>
+          <div className="mt-3">
+            {simulation.error ? (
+              <p role="alert" className="text-[13px] text-error">{simulation.error}</p>
+            ) : simulation.result ? (
+              <PromotionSimulationView simulation={simulation.result} stale={simulation.loading} onUseSafeValue={setDiscountValue} />
+            ) : (
+              <p className="text-[13px] text-brand-muted">
+                {simulationRequest ? 'Đang tính lãi từng SKU...' : 'Nhập mức giảm và chọn gian hàng để xem lãi từng SKU.'}
+              </p>
+            )}
+          </div>
+        </section>
 
         <Field label="Thời gian chạy" error={show('time')}>
           {({ id, describedBy, invalid }) => (
