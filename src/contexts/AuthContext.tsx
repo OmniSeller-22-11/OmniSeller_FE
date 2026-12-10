@@ -30,6 +30,8 @@ interface AuthContextType {
   loginWithCredentials: (email: string, password: string) => Promise<void>;
   registerUser: (data: { email: string; password: string; name: string; workspaceName: string }) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<GoogleLoginResult>;
+  acceptInvitation: (token: string, name?: string, password?: string) => Promise<void>;
+  switchWorkspace: (workspaceId: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -41,6 +43,8 @@ export const AuthContext = createContext<AuthContextType>({
   loginWithCredentials: async () => {},
   registerUser: async () => {},
   loginWithGoogle: async () => ({ isNewUser: false }),
+  acceptInvitation: async () => {},
+  switchWorkspace: async () => {},
   logout: async () => {},
 });
 
@@ -95,6 +99,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { isNewUser: response.status === 201 };
   }, [handleAuthResponse]);
 
+  const acceptInvitation = useCallback(async (token: string, name?: string, password?: string) => {
+    const { data } = await authApi.acceptInvitation({ token, name, password });
+    handleAuthResponse(data.data);
+  }, [handleAuthResponse]);
+
+  const switchWorkspace = useCallback(async (workspaceId: string) => {
+    const { data } = await authApi.switchWorkspace(workspaceId);
+    handleAuthResponse(data.data);
+  }, [handleAuthResponse]);
+
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => undefined);
     accessTokenRef.current = null;
@@ -113,6 +127,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loginWithCredentials,
         registerUser,
         loginWithGoogle,
+        acceptInvitation,
+        switchWorkspace,
         logout,
       }}
     >

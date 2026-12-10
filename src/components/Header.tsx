@@ -20,6 +20,9 @@ interface HeaderProps {
   userInitials: string;
   onNavigate: (path: string) => void;
   onLogout: () => void;
+  workspaces?: Array<{ id: string; name: string; planName: string | null }>;
+  currentWorkspaceId?: string;
+  onSwitchWorkspace?: (workspaceId: string) => void;
 }
 
 const SEVERITY_DOT: Record<AiReminderResponse['severity'], string> = {
@@ -48,6 +51,9 @@ export const Header: React.FC<HeaderProps> = ({
   userInitials,
   onNavigate,
   onLogout,
+  workspaces,
+  currentWorkspaceId,
+  onSwitchWorkspace,
 }) => {
   const [bellOpen, setBellOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
@@ -200,6 +206,9 @@ export const Header: React.FC<HeaderProps> = ({
           initials={userInitials}
           onNavigate={onNavigate}
           onLogout={onLogout}
+          workspaces={workspaces}
+          currentWorkspaceId={currentWorkspaceId}
+          onSwitchWorkspace={onSwitchWorkspace}
           placement="bottom"
           trigger={({ open, toggle }) => (
             <button

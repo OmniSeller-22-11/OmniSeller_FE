@@ -6,6 +6,7 @@ import { Header } from '../Header';
 import { CommandPalette, type PaletteAction } from './CommandPalette';
 import { initialsOf, routeForPath } from './navigation';
 import { useAuth } from '../../hooks/useAuth';
+import { useWorkspaces } from '../../hooks/useWorkspaces';
 import { useToast } from '../ui/Toast';
 import { WorkspaceSignalsProvider, useWorkspaceSignals } from '../../contexts/WorkspaceSignalsContext';
 import { AiAssistantProvider, useAiAssistant } from '../../contexts/AiAssistantContext';
@@ -20,7 +21,8 @@ const DashboardShell: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
-  const { user, workspace, logout } = useAuth();
+  const { user, workspace, logout, switchWorkspace } = useAuth();
+  const workspaces = useWorkspaces();
   const { toast } = useToast();
   const { shops, openReminders, subscription, syncing, lastSyncRequestedAt, quickSync } = useWorkspaceSignals();
   const assistant = useAiAssistant();
@@ -150,6 +152,16 @@ const DashboardShell: React.FC = () => {
           userInitials={initialsOf(userName)}
           onNavigate={go}
           onLogout={() => void handleLogout()}
+          workspaces={workspaces}
+          currentWorkspaceId={workspace?.id}
+          onSwitchWorkspace={(workspaceId) => {
+            switchWorkspace(workspaceId)
+              .then(() => {
+                toast('success', 'Đã chuyển workspace.');
+                navigate('/overview');
+              })
+              .catch(() => toast('error', 'Chưa chuyển được workspace. Thử lại sau ít phút.'));
+          }}
         />
         <main id="main" className="w-full pt-16 min-h-dvh">
           <AnimatePresence mode="wait" initial={false}>

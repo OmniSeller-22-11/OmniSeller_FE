@@ -13,7 +13,11 @@ import { formatRelativeTime } from '../utils/format';
 type ModuleKey = keyof PermissionSetDto;
 
 const MODULES: Array<{ key: ModuleKey; api: string; label: string; view: string; edit: string }> = [
-  { key: 'products', api: 'product', label: 'Sản phẩm', view: 'Xem danh sách, giá, tồn kho', edit: 'Sửa giá, tồn kho, mô tả' },
+  { key: 'products', api: 'product', label: 'Sản phẩm', view: 'Xem danh sách, mô tả, tồn kho', edit: 'Sửa mô tả, tồn kho, kiểm tra nội dung' },
+  { key: 'pricing', api: 'price', label: 'Giá và lợi nhuận', view: 'Xem giá bán, giá vốn, lãi', edit: 'Sửa giá bán, giá vốn, chi phí' },
+  { key: 'ads', api: 'ads', label: 'Quảng cáo', view: 'Xem chiến dịch và ROAS', edit: 'Tạo, sửa chiến dịch, nhập báo cáo ads' },
+  { key: 'promotions', api: 'promotion', label: 'Khuyến mãi', view: 'Xem chương trình và lãi sau giảm', edit: 'Tạo, sửa chương trình' },
+  { key: 'reports', api: 'report', label: 'Báo cáo', view: 'Xem doanh thu, lãi, đơn hàng', edit: 'Không có thao tác sửa' },
   { key: 'stores', api: 'shop', label: 'Gian hàng', view: 'Xem trạng thái đồng bộ', edit: 'Kết nối, đồng bộ, ngắt kết nối' },
   { key: 'aiTasks', api: 'task_ai', label: 'Trợ lý AI', view: 'Xem việc AI nhắc', edit: 'Hỏi AI, dùng lượt của workspace' },
   { key: 'settings', api: 'settings', label: 'Cài đặt', view: 'Xem gói và nhân viên', edit: 'Đổi gói, mời và phân quyền' },
@@ -28,17 +32,30 @@ const ROLE: Record<string, { label: string; className: string }> = {
 const PRESETS: Record<'manager' | 'staff', PermissionSetDto> = {
   manager: {
     products: { view: true, edit: true },
+    pricing: { view: true, edit: true },
+    ads: { view: true, edit: true },
+    promotions: { view: true, edit: true },
+    reports: { view: true, edit: false },
     stores: { view: true, edit: true },
     aiTasks: { view: true, edit: true },
     settings: { view: true, edit: false },
   },
   staff: {
     products: { view: true, edit: true },
+    pricing: { view: true, edit: false },
+    ads: { view: true, edit: false },
+    promotions: { view: true, edit: false },
+    reports: { view: true, edit: false },
     stores: { view: true, edit: false },
-    aiTasks: { view: true, edit: false },
+    aiTasks: { view: true, edit: true },
     settings: { view: false, edit: false },
   },
 };
+
+function formatDay(iso: string | null): string {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+}
 
 const Toggle: React.FC<{ checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }> = ({ checked, onChange, label, disabled }) => (
   <button
@@ -72,6 +89,10 @@ export const SettingsStaffScreen: React.FC = () => {
   const [inviteShops, setInviteShops] = useState<string[]>([]);
   const [inviteSubmitted, setInviteSubmitted] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [draftRole, setDraftRole] = useState<'manager' | 'staff'>('staff');
+  const [draftShops, setDraftShops] = useState<string[]>([]);
+  const [draftAllShops, setDraftAllShops] = useState(true);
 
   const load = useCallback(() => {
     if (!workspace) return;
@@ -100,6 +121,30 @@ export const SettingsStaffScreen: React.FC = () => {
   const openEditor = (member: MembershipResponseDto) => {
     setEditing(member);
     setDraft(JSON.parse(JSON.stringify(member.permissions)) as PermissionSetDto);
+    setDraftRole(member.role === 'manager' ? 'manager' : 'staff');
+    setDraftAllShops(member.allShops);
+    setDraftShops(member.shopAccess.map((access) => access.shopId));
+  };
+
+  const copyLink = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+      toast('success', 'Đã sao chép link mời.');
+    } catch {
+      toast('info', 'Trình duyệt chặn sao chép, hãy chọn link và sao chép thủ công.');
+    }
+  };
+
+  const resend = async (member: MembershipResponseDto) => {
+    if (!workspace) return;
+    try {
+      const res = await workspaceApi.resendInvite(workspace.id, member.id);
+      const link = res.data.data.inviteUrl;
+      if (link) await copyLink(link);
+      load();
+    } catch {
+      toast('error', 'Chưa tạo được link mời mới. Thử lại sau ít phút.');
+    }
   };
 
   const setPermission = (key: ModuleKey, field: 'view' | 'edit', value: boolean) => {
@@ -118,6 +163,9 @@ export const SettingsStaffScreen: React.FC = () => {
     try {
       await workspaceApi.updatePermissions(workspace.id, editing.id, {
         permissions: MODULES.map((module) => ({ module: module.api, canView: draft[module.key].view, canEdit: draft[module.key].edit })),
+        role: draftRole,
+        allShops: draftAllShops,
+        shopIds: draftAllShops ? [] : draftShops,
       });
       toast('success', `Đã lưu quyền cho ${editing.userName}.`);
       setEditing(null);
@@ -140,9 +188,9 @@ export const SettingsStaffScreen: React.FC = () => {
     if (emailError || !workspace) return;
     setInviting(true);
     try {
-      await workspaceApi.inviteMember(workspace.id, { email: inviteEmail.trim(), role: inviteRole, shopIds: inviteShops });
-      toast('success', `Đã gửi lời mời tới ${inviteEmail.trim()}. Lời mời hết hạn sau 7 ngày.`);
-      setInviteOpen(false);
+      const allShops = inviteShops.length === shops.length;
+      const res = await workspaceApi.inviteMember(workspace.id, { email: inviteEmail.trim(), role: inviteRole, shopIds: allShops ? [] : inviteShops });
+      setInviteLink(res.data.data.inviteUrl);
       load();
     } catch {
       toast('error', 'Chưa gửi được lời mời. Kiểm tra số chỗ trong gói hoặc thử lại.');
@@ -175,6 +223,7 @@ export const SettingsStaffScreen: React.FC = () => {
               setInviteRole('staff');
               setInviteShops(shops.map((shop) => shop.id));
               setInviteSubmitted(false);
+              setInviteLink(null);
               setInviteOpen(true);
             }}
             leftIcon={<span className="material-symbols-outlined text-[19px]">person_add</span>}
@@ -238,6 +287,8 @@ export const SettingsStaffScreen: React.FC = () => {
                   <span className={`h-7 px-3 rounded-full text-[12px] font-semibold flex items-center ${role.className}`}>{role.label}</span>
                   {member.role === 'owner' ? (
                     <span className="text-[13px] text-brand-muted">Toàn quyền mọi gian hàng</span>
+                  ) : member.allShops ? (
+                    <span className="text-[13px] text-brand-muted">Mọi gian hàng</span>
                   ) : member.shopAccess.length === 0 ? (
                     <span className="text-[13px] text-brand-accent">Chưa được giao gian hàng nào</span>
                   ) : (
@@ -251,8 +302,17 @@ export const SettingsStaffScreen: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-3 lg:justify-end lg:w-[260px] shrink-0">
                   <span className="text-[13px] text-brand-muted flex-1 lg:flex-none lg:text-right">
-                    {pending ? 'Lời mời hết hạn sau 7 ngày' : member.lastActiveAt ? `Hoạt động ${formatRelativeTime(member.lastActiveAt).toLowerCase()}` : 'Chưa đăng nhập'}
+                    {pending
+                      ? member.inviteExpiresAt && new Date(member.inviteExpiresAt).getTime() < Date.now()
+                        ? 'Lời mời đã hết hạn'
+                        : `Lời mời hết hạn ${formatDay(member.inviteExpiresAt)}`
+                      : member.lastActiveAt ? `Hoạt động ${formatRelativeTime(member.lastActiveAt).toLowerCase()}` : 'Chưa đăng nhập'}
                   </span>
+                  {editable && pending && (
+                    <Button variant="ghost" size="sm" onClick={() => resend(member)}>
+                      Sao chép link mới
+                    </Button>
+                  )}
                   {editable && (
                     <Button variant="outline" size="sm" onClick={() => openEditor(member)}>
                       Phân quyền
@@ -298,17 +358,54 @@ export const SettingsStaffScreen: React.FC = () => {
                 </button>
               </header>
               <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
-                <div>
-                  <p className="text-[14px] font-medium text-brand-ink">Dùng mẫu có sẵn</p>
+                <fieldset>
+                  <legend className="text-[14px] font-medium text-brand-ink">Vai trò</legend>
                   <div className="mt-2 flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setDraft(JSON.parse(JSON.stringify(PRESETS.manager)) as PermissionSetDto)}>
-                      Quản lý
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setDraft(JSON.parse(JSON.stringify(PRESETS.staff)) as PermissionSetDto)}>
-                      Nhân viên bán hàng
-                    </Button>
+                    {(['manager', 'staff'] as const).map((role) => (
+                      <button
+                        key={role}
+                        type="button"
+                        aria-pressed={draftRole === role}
+                        onClick={() => {
+                          setDraftRole(role);
+                          setDraft(JSON.parse(JSON.stringify(PRESETS[role])) as PermissionSetDto);
+                        }}
+                        className={`h-9 px-4 rounded-full border text-[13px] font-semibold cursor-pointer ${draftRole === role ? 'border-brand-ink bg-brand-ink text-brand-paper' : 'border-brand-line bg-white text-brand-ink hover:border-brand-ink/40'}`}
+                      >
+                        {ROLE[role].label}
+                      </button>
+                    ))}
                   </div>
-                </div>
+                  <p className="mt-1.5 text-[12px] text-brand-muted">Đổi vai trò sẽ áp mẫu quyền của vai trò đó, bạn vẫn chỉnh lại được bên dưới.</p>
+                </fieldset>
+                <fieldset className="rounded-[18px] bg-white border border-brand-line p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <legend className="text-[15px] font-semibold text-brand-ink">Mọi gian hàng</legend>
+                    <Toggle checked={draftAllShops} onChange={setDraftAllShops} label="Cho làm việc với mọi gian hàng" />
+                  </div>
+                  <p className="mt-1 text-[13px] text-brand-muted">
+                    {draftAllShops ? 'Gồm cả gian hàng kết nối sau này.' : 'Chỉ thấy đơn, quảng cáo, khuyến mãi và báo cáo của gian hàng được chọn.'}
+                  </p>
+                  {!draftAllShops && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {shops.map((shop) => {
+                        const checked = draftShops.includes(shop.id);
+                        return (
+                          <label key={shop.id} className={`flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full border cursor-pointer text-[13px] font-medium ${checked ? 'border-brand-ink text-brand-ink' : 'border-brand-line text-brand-muted'}`}>
+                            <input
+                              type="checkbox"
+                              className="sr-only"
+                              checked={checked}
+                              onChange={() => setDraftShops((current) => (checked ? current.filter((value) => value !== shop.id) : [...current, shop.id]))}
+                            />
+                            <ChannelMark channel={shop.channel} size="sm" />
+                            {shop.shopName}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </fieldset>
                 <ul className="rounded-[18px] bg-white border border-brand-line divide-y divide-brand-line">
                   {MODULES.map((module) => (
                     <li key={module.key} className="p-4">
@@ -337,7 +434,7 @@ export const SettingsStaffScreen: React.FC = () => {
                 <Button variant="ghost" className="flex-1" onClick={() => setEditing(null)} disabled={saving}>
                   Hủy
                 </Button>
-                <Button className="flex-1" onClick={savePermissions} isLoading={saving}>
+                <Button className="flex-1" onClick={savePermissions} isLoading={saving} disabled={!draftAllShops && draftShops.length === 0}>
                   Lưu quyền
                 </Button>
               </footer>
@@ -349,22 +446,41 @@ export const SettingsStaffScreen: React.FC = () => {
       <Modal
         open={inviteOpen}
         onClose={() => !inviting && setInviteOpen(false)}
-        title="Mời nhân viên"
+        title={inviteLink ? 'Gửi link mời' : 'Mời nhân viên'}
         size="md"
         footer={
-          <>
-            <Button variant="ghost" onClick={() => setInviteOpen(false)} disabled={inviting}>
-              Hủy
-            </Button>
-            <Button onClick={submitInvite} isLoading={inviting} disabled={seatsFull}>
-              Gửi lời mời
-            </Button>
-          </>
+          inviteLink ? (
+            <>
+              <Button variant="ghost" onClick={() => setInviteOpen(false)}>
+                Xong
+              </Button>
+              <Button onClick={() => copyLink(inviteLink)} leftIcon={<span className="material-symbols-outlined text-[18px]">content_copy</span>}>
+                Sao chép link
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={() => setInviteOpen(false)} disabled={inviting}>
+                Hủy
+              </Button>
+              <Button onClick={submitInvite} isLoading={inviting} disabled={seatsFull || (shops.length > 0 && inviteShops.length === 0)}>
+                Tạo link mời
+              </Button>
+            </>
+          )
         }
       >
+        {inviteLink ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-[14px] text-brand-ink">
+              Gửi link này cho <span className="font-semibold">{inviteEmail.trim()}</span> qua Zalo hoặc email. Link chỉ dùng được một lần và hết hạn sau 7 ngày.
+            </p>
+            <input readOnly value={inviteLink} onFocus={(event) => event.currentTarget.select()} aria-label="Link mời" className={fieldClass(false, 'h-11 px-3.5 text-[13px]')} />
+          </div>
+        ) : (
         <div className="flex flex-col gap-5">
           {seatsFull && <p className="rounded-[14px] bg-warning-container px-4 py-3 text-[13px] text-brand-ink">Gói hiện tại đã đủ {seatLimit} tài khoản. Nâng gói trong tab Gói dịch vụ để mời thêm.</p>}
-          <Field label="Email" error={inviteSubmitted ? emailError : null} hint="Người được mời nhận email để tạo mật khẩu và đăng nhập.">
+          <Field label="Email" error={inviteSubmitted ? emailError : null} hint="Bạn sẽ nhận link mời để gửi cho người này. Họ đặt mật khẩu và vào thẳng workspace.">
             {({ id, describedBy, invalid }) => (
               <input
                 id={id}
@@ -390,7 +506,7 @@ export const SettingsStaffScreen: React.FC = () => {
                   <input type="radio" name="invite-role" className="sr-only" checked={inviteRole === role} onChange={() => setInviteRole(role)} />
                   <span className="block text-[14px] font-semibold text-brand-ink">{ROLE[role].label}</span>
                   <span className="block text-[12px] text-brand-muted">
-                    {role === 'manager' ? 'Sửa sản phẩm, gian hàng, dùng AI. Không đổi gói.' : 'Sửa sản phẩm được giao. Xem gian hàng và việc AI nhắc.'}
+                    {role === 'manager' ? 'Sửa giá, quảng cáo, khuyến mãi, gian hàng. Không đổi gói.' : 'Sửa sản phẩm, dùng AI. Chỉ xem giá, quảng cáo, báo cáo.'}
                   </span>
                 </label>
               ))}
@@ -398,6 +514,7 @@ export const SettingsStaffScreen: React.FC = () => {
           </fieldset>
           <fieldset>
             <legend className="text-[14px] font-medium text-brand-ink mb-2">Được làm việc với gian hàng</legend>
+            {shops.length > 0 && <p className="-mt-1 mb-2 text-[12px] text-brand-muted">Chọn hết nghĩa là mọi gian hàng, kể cả gian hàng thêm sau.</p>}
             {shops.length === 0 ? (
               <p className="text-[14px] text-brand-muted">Chưa có gian hàng nào. Bạn có thể giao gian hàng sau.</p>
             ) : (
@@ -422,6 +539,7 @@ export const SettingsStaffScreen: React.FC = () => {
             )}
           </fieldset>
         </div>
+        )}
       </Modal>
 
       <ConfirmDialog

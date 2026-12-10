@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -11,6 +11,9 @@ import { EText } from '../components/site/Editable';
 export const LoginScreen: React.FC = () => {
   const navigate = useNavigate();
   const auth = useAuth();
+  const [searchParams] = useSearchParams();
+  const next = searchParams.get('next');
+  const afterLogin = next && next.startsWith('/invite/') ? next : '/overview';
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,7 +28,7 @@ export const LoginScreen: React.FC = () => {
     setIsSubmitting(true);
     try {
       await auth.loginWithCredentials(email, password);
-      navigate('/overview');
+      navigate(afterLogin);
     } catch (err) {
       setServerError(authErrorMessage(err, 'Đăng nhập thất bại. Kiểm tra lại email và mật khẩu.'));
     } finally {
@@ -38,13 +41,13 @@ export const LoginScreen: React.FC = () => {
     setIsSubmitting(true);
     try {
       const { isNewUser } = await auth.loginWithGoogle(credential);
-      navigate(isNewUser ? '/onboarding/plan' : '/overview');
+      navigate(isNewUser ? '/onboarding/plan' : afterLogin);
     } catch (err) {
       setServerError(authErrorMessage(err, 'Đăng nhập Google thất bại. Thử lại hoặc dùng email.'));
     } finally {
       setIsSubmitting(false);
     }
-  }, [auth, navigate]);
+  }, [auth, navigate, afterLogin]);
 
   return (
     <AuthLayout>

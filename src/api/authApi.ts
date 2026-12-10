@@ -6,6 +6,23 @@ export interface AuthResponseData {
   workspace: { id: string; name: string; planCode: string; planName: string };
 }
 
+export interface InvitationDto {
+  workspaceName: string;
+  email: string;
+  role: string;
+  invitedBy: string | null;
+  expiresAt: string | null;
+  expired: boolean;
+  needsPassword: boolean;
+}
+
+export interface WorkspaceSummaryDto {
+  id: string;
+  name: string;
+  planCode: string | null;
+  planName: string | null;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   status: number;
@@ -30,4 +47,14 @@ export const authApi = {
     api.post<ApiResponse<AuthResponseData>>('/auth/refresh', {}, { withCredentials: true }),
 
   logout: () => api.delete<ApiResponse<void>>('/auth/logout'),
+
+  getInvitation: (token: string) => api.get<ApiResponse<InvitationDto>>(`/auth/invitations/${encodeURIComponent(token)}`),
+
+  acceptInvitation: (data: { token: string; name?: string; password?: string }) =>
+    api.post<ApiResponse<AuthResponseData>>('/auth/invitations/accept', data, { withCredentials: true }),
+
+  workspaces: () => api.get<ApiResponse<WorkspaceSummaryDto[]>>('/auth/workspaces'),
+
+  switchWorkspace: (workspaceId: string) =>
+    api.post<ApiResponse<AuthResponseData>>(`/auth/switch-workspace/${workspaceId}`, {}, { withCredentials: true }),
 };

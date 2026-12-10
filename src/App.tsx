@@ -22,6 +22,7 @@ import { AdsScreen } from './screens/AdsScreen';
 import { ReportScreen } from './screens/ReportScreen';
 import { PromotionScreen } from './screens/PromotionScreen';
 import { ContentCheckScreen } from './screens/ContentCheckScreen';
+import { InviteAcceptScreen } from './screens/InviteAcceptScreen';
 import { ToastProvider } from './components/ui/Toast';
 import { SitePagesLayout } from './components/site/SitePagesLayout';
 
@@ -36,6 +37,7 @@ export default function App() {
               <Route path="/" element={<LandingScreen />} />
               <Route path="/login" element={<LoginScreen />} />
               <Route path="/register" element={<RegisterScreen />} />
+              <Route path="/invite/:token" element={<InviteAcceptScreen />} />
             </Route>
 
             <Route element={<ProtectedRoute />}>
