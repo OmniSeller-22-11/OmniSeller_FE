@@ -1,6 +1,54 @@
 import api from './axiosInstance';
 import type { ApiResponse } from './authApi';
 
+export type AiVerdictValue = 'ok' | 'needs_improvement' | 'risky';
+export type AiConfidenceValue = 'low' | 'medium' | 'high';
+export type AiTemplate =
+  | 'listing_check'
+  | 'price_advice'
+  | 'ads_advice'
+  | 'report_explain'
+  | 'promo_check'
+  | 'content_check'
+  | 'general_qa';
+export type AiUserAction = 'applied' | 'copied' | 'dismissed';
+
+export interface AiAnswerReason {
+  text: string;
+  evidence_ref: string | null;
+}
+
+export interface AiAnswerMetric {
+  name: string;
+  value: number;
+  unit: string;
+  source: string;
+}
+
+export interface AiAnswerPatch {
+  field: string;
+  from: string | null;
+  to: string;
+}
+
+export interface AiAnswerSuggestion {
+  title: string;
+  rationale: string;
+  patch: AiAnswerPatch[];
+  impact_vnd: number | null;
+}
+
+export interface AiAnswer {
+  verdict: AiVerdictValue;
+  headline: string;
+  reasons: AiAnswerReason[];
+  metrics: AiAnswerMetric[];
+  suggestions: AiAnswerSuggestion[];
+  confidence: AiConfidenceValue;
+  rule_refs: string[];
+  follow_ups: string[];
+}
+
 export interface AiInteractionResponse {
   id: string;
   membershipId: string;
@@ -9,12 +57,21 @@ export interface AiInteractionResponse {
   contextLabel: string | null;
   selectedText: string;
   userQuestion: string;
-  verdict: 'ok' | 'needs_improvement' | 'risky' | null;
+  verdict: AiVerdictValue | null;
   riskLevel: 'low' | 'medium' | 'high' | null;
   aiReason: string | null;
   aiSuggestion: string | null;
-  userAction: 'applied' | 'copied' | 'dismissed' | null;
+  userAction: AiUserAction | null;
   createdAt: string;
+  template: AiTemplate | null;
+  screen: string | null;
+  headline: string | null;
+  answer: AiAnswer | null;
+  confidence: AiConfidenceValue | null;
+  cached: boolean;
+  fallback: boolean;
+  model: string | null;
+  dismissReason: string | null;
 }
 
 export interface AiReminderResponse {
@@ -43,6 +100,8 @@ export interface AskAiRequest {
   contextLabel?: string;
   selectedText: string;
   userQuestion: string;
+  template?: AiTemplate;
+  screen?: string;
 }
 
 export const aiApi = {
@@ -54,11 +113,18 @@ export const aiApi = {
       params: { search: search || '', page, size },
     }),
 
+  askAiStream: (workspaceId: string, data: AskAiRequest) =>
+    api.post<ReadableStream<Uint8Array>>(`/workspaces/${workspaceId}/ai/ask/stream`, data, {
+      adapter: 'fetch',
+      responseType: 'stream',
+      headers: { Accept: 'text/event-stream' },
+    }),
+
   getInteraction: (id: string) =>
     api.get<ApiResponse<AiInteractionResponse>>(`/ai/interactions/${id}`),
 
-  updateAction: (id: string, action: 'applied' | 'copied' | 'dismissed') =>
-    api.patch<ApiResponse<AiInteractionResponse>>(`/ai/interactions/${id}/action`, { action }),
+  updateAction: (id: string, action: AiUserAction, reason?: string) =>
+    api.patch<ApiResponse<AiInteractionResponse>>(`/ai/interactions/${id}/action`, { action, reason }),
 
   getReminders: (workspaceId: string) =>
     api.get<ApiResponse<AiReminderResponse[]>>(`/workspaces/${workspaceId}/ai/reminders`),

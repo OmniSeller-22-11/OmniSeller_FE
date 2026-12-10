@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
@@ -6,6 +6,7 @@ import { costProfileApi, type CostProfileDto } from '../api/costProfileApi';
 import { productApi, type ProductDto } from '../api/productApi';
 import { Button, EmptyState, MoneyInput, PageContainer, PageHeader, SectionCard, Skeleton, StatStrip } from '../components/ui';
 import { formatVnd } from '../utils/format';
+import { useAiPageContext, type AiApplyTarget } from '../contexts/AiAssistantContext';
 
 interface Breakdown {
   price: number;
@@ -64,6 +65,30 @@ export const PricingScreen: React.FC = () => {
   useEffect(() => {
     setTrialPrice(undefined);
   }, [selected?.id]);
+
+  const priceRef = useRef<number | undefined>(undefined);
+  priceRef.current = trialPrice ?? productById.get(selected?.productId ?? '')?.price;
+  const aiTargets = useMemo<Record<string, AiApplyTarget>>(
+    () => ({
+      'product.price': {
+        label: 'Giá thử',
+        read: () => (priceRef.current ? String(priceRef.current) : ''),
+        write: (value) => {
+          const price = Number(value.replace(/[^\d]/g, ''));
+          setTrialPrice(price > 0 ? price : undefined);
+        },
+      },
+    }),
+    [],
+  );
+  useAiPageContext({
+    screen: 'pricing',
+    label: selected ? `${selected.productName} • ${selected.shopName}` : undefined,
+    productId: selected?.productId,
+    shopId: selected?.shopId,
+    template: 'price_advice',
+    targets: aiTargets,
+  });
 
   const losing = profiles.filter((profile) => profile.netProfit < 0).length;
   const avgMargin = profiles.length > 0 ? profiles.reduce((sum, profile) => sum + Number(profile.netMarginPct), 0) / profiles.length : 0;

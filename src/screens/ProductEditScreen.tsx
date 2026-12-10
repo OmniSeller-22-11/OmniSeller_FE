@@ -1,11 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../hooks/useAuth';
 import { productApi, type ProductDto, type ProductRequest } from '../api/productApi';
-import { AiCopilotDock } from '../components/ai/AiCopilotDock';
-import { HistoryDrawer } from '../components/ai/HistoryDrawer';
-import type { AiInteractionResponse } from '../api/aiApi';
+import { useAiAssistant, useAiPageContext, type AiApplyTarget } from '../contexts/AiAssistantContext';
 import { Button, EmptyState, Field, MoneyInput, PageContainer, SectionCard, Skeleton, fieldClass } from '../components/ui';
 import { useToast } from '../components/ui/Toast';
 import { formatVnd } from '../utils/format';
@@ -45,12 +43,35 @@ export const ProductEditScreen: React.FC = () => {
   const [form, setForm] = useState<ProductRequest>({ name: '', price: 0, stock: 0 });
   const [initial, setInitial] = useState<ProductRequest>({ name: '', price: 0, stock: 0 });
   const [tagDraft, setTagDraft] = useState('');
-  const [isAiOpen, setIsAiOpen] = useState(false);
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [selectedQuote, setSelectedQuote] = useState('');
-  const [floatingBtn, setFloatingBtn] = useState<{ x: number; y: number; text: string } | null>(null);
-  const [restoredInteraction, setRestoredInteraction] = useState<AiInteractionResponse | null>(null);
-  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const assistant = useAiAssistant();
+  const formRef = useRef(form);
+  formRef.current = form;
+
+  const aiTargets = useMemo<Record<string, AiApplyTarget>>(
+    () => ({
+      'product.name': {
+        label: 'Tên sản phẩm',
+        read: () => formRef.current.name,
+        write: (value) => setForm((current) => ({ ...current, name: value })),
+      },
+      'product.description': {
+        label: 'Mô tả',
+        read: () => formRef.current.description ?? '',
+        write: (value) => setForm((current) => ({ ...current, description: value })),
+      },
+      'product.price': {
+        label: 'Giá bán',
+        read: () => (formRef.current.price ? String(formRef.current.price) : ''),
+        write: (value) => {
+          const price = Number(value.replace(/[^\d]/g, ''));
+          if (price > 0) setForm((current) => ({ ...current, price }));
+        },
+      },
+    }),
+    [],
+  );
+
+  useAiPageContext({ screen: 'product_edit', label: product?.name, productId, template: 'listing_check', targets: aiTargets });
 
   useEffect(() => {
     if (!workspace || !productId) return;
@@ -126,36 +147,8 @@ export const ProductEditScreen: React.FC = () => {
     }
   };
 
-  const handleTextSelection = useCallback(() => {
-    const textarea = descriptionRef.current;
-    if (!textarea) return;
-    const text = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd).trim();
-    if (text.split(/\s+/).filter(Boolean).length < 3) {
-      setFloatingBtn(null);
-      return;
-    }
-    const rect = textarea.getBoundingClientRect();
-    setFloatingBtn({ x: rect.left + rect.width / 2, y: rect.top + 12, text });
-  }, []);
-
-  const openAi = (quote: string) => {
-    setSelectedQuote(quote);
-    setFloatingBtn(null);
-    setIsAiOpen(true);
-    setIsHistoryOpen(false);
-    setRestoredInteraction(null);
-  };
-
-  const handleHistorySelect = (item: AiInteractionResponse) => {
-    setRestoredInteraction(item);
-    setSelectedQuote(item.selectedText);
-    setIsHistoryOpen(false);
-    setIsAiOpen(true);
-  };
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFloatingBtn(null);
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         document.getElementById('product-save')?.click();
@@ -199,11 +192,9 @@ export const ProductEditScreen: React.FC = () => {
     );
   }
 
-  const sidePanel = isHistoryOpen ? 'history' : isAiOpen ? 'ai' : null;
-
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)]">
-      <div className="flex-1 min-w-0">
+    <div className="min-h-[calc(100dvh-4rem)]">
+      <div className="min-w-0">
         <PageContainer width="wide" className="pb-32">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="flex items-start gap-3 min-w-0">
@@ -222,7 +213,7 @@ export const ProductEditScreen: React.FC = () => {
                 </p>
               </div>
             </div>
-            <Button variant="outline" onClick={() => openAi('')} leftIcon={<span className="material-symbols-outlined text-[19px]">auto_awesome</span>}>
+            <Button variant="outline" onClick={() => assistant.openAssistant(true)} leftIcon={<span className="material-symbols-outlined text-[19px]">auto_awesome</span>}>
               Hỏi Trợ lý AI
             </Button>
           </div>
@@ -235,6 +226,7 @@ export const ProductEditScreen: React.FC = () => {
                     {({ id, describedBy, invalid }) => (
                       <input
                         id={id}
+                        data-ai-field="product.name"
                         aria-describedby={describedBy}
                         aria-invalid={invalid || undefined}
                         value={form.name}
@@ -246,21 +238,17 @@ export const ProductEditScreen: React.FC = () => {
                   <Field
                     label="Mô tả"
                     error={showError('description')}
-                    hint="Bôi đen từ 3 chữ trở lên để hỏi AI đoạn đó có đúng luật sàn hay viết lại cho hay hơn."
+                    hint="Bôi đen một đoạn rồi bấm Hỏi AI (Ctrl J) để kiểm tra luật sàn hoặc viết lại, xem trước thay đổi rồi mới áp dụng."
                     counter={{ value: (form.description ?? '').length, max: DESCRIPTION_MAX }}
                   >
                     {({ id, describedBy, invalid }) => (
                       <textarea
                         id={id}
-                        ref={descriptionRef}
+                        data-ai-field="product.description"
                         aria-describedby={describedBy}
                         aria-invalid={invalid || undefined}
                         value={form.description ?? ''}
                         onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
-                        onMouseUp={handleTextSelection}
-                        onKeyUp={handleTextSelection}
-                        onTouchEnd={handleTextSelection}
-                        onBlur={() => window.setTimeout(() => setFloatingBtn(null), 150)}
                         rows={8}
                         className={fieldClass(invalid, 'px-3.5 py-3 leading-[23px] resize-y min-h-[180px]')}
                       />
@@ -431,7 +419,7 @@ export const ProductEditScreen: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
               transition={{ duration: 0.22 }}
-              className="fixed bottom-4 left-4 right-4 lg:left-[calc(264px+2rem)] lg:right-8 z-30 flex justify-center pointer-events-none"
+              className={`fixed bottom-4 left-4 right-4 lg:left-[calc(264px+2rem)] lg:right-8 z-30 flex justify-center pointer-events-none ${assistant.open ? 'xl:right-[calc(420px+2rem)]' : ''}`}
             >
               <div className="pointer-events-auto w-full max-w-[720px] flex items-center gap-3 rounded-full bg-brand-ink text-brand-paper pl-5 pr-2 py-2 shadow-[0_24px_50px_-20px_rgba(20,20,20,0.7)]">
                 <span className="w-2 h-2 rounded-full bg-brand-kraft animate-pulse shrink-0" />
@@ -461,51 +449,6 @@ export const ProductEditScreen: React.FC = () => {
           )}
         </AnimatePresence>
       </div>
-
-      {floatingBtn && (
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => openAi(floatingBtn.text)}
-          style={{ position: 'fixed', left: floatingBtn.x, top: floatingBtn.y }}
-          className="-translate-x-1/2 h-9 px-3.5 rounded-full bg-brand-ink text-brand-paper shadow-[0_12px_28px_-12px_rgba(20,20,20,0.7)] text-[13px] font-semibold flex items-center gap-1.5 z-50 cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-[17px] text-brand-kraft">auto_awesome</span>
-          Hỏi AI đoạn đã chọn
-        </button>
-      )}
-
-      {sidePanel && (
-        <div className="fixed inset-x-0 bottom-0 top-16 z-40 flex justify-end bg-brand-ink/30 lg:bg-transparent lg:static lg:inset-auto lg:z-auto">
-          <div className="w-full sm:w-[420px] h-full lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)]">
-            {sidePanel === 'ai' ? (
-              <AiCopilotDock
-                selectedText={selectedQuote}
-                contextLabel={product.name}
-                productId={productId}
-                onClose={() => {
-                  setIsAiOpen(false);
-                  setRestoredInteraction(null);
-                }}
-                onApply={(suggestion) => setForm((current) => ({ ...current, description: suggestion }))}
-                onOpenHistory={() => {
-                  setIsHistoryOpen(true);
-                  setIsAiOpen(false);
-                }}
-                interaction={restoredInteraction}
-              />
-            ) : (
-              <HistoryDrawer
-                onClose={() => {
-                  setIsHistoryOpen(false);
-                  setIsAiOpen(true);
-                }}
-                onSelectItem={handleHistorySelect}
-              />
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 };

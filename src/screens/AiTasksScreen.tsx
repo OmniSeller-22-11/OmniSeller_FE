@@ -58,13 +58,13 @@ export const AiTasksScreen: React.FC = () => {
     setAsking(true);
     setFailure(null);
     setAnswer(null);
-    const outcome = await ask({ selectedText: '', userQuestion: text });
+    const outcome = await ask({ selectedText: text, userQuestion: text, template: 'general_qa', screen: 'ai_tasks' });
     setAsking(false);
     if (outcome.ok) {
       setAnswer(outcome.interaction);
       void refreshSubscription();
     } else {
-      setFailure(outcome.reason);
+      setFailure(outcome.reason === 'quota' ? 'quota' : 'failed');
     }
   };
 
