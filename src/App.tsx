@@ -9,6 +9,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { LandingScreen } from './screens/LandingScreen';
 import { OnboardingPlanScreen } from './screens/OnboardingPlanScreen';
 import { OnboardingConnectScreen } from './screens/OnboardingConnectScreen';
+import { HealthReportScreen } from './screens/HealthReportScreen';
 import { SettingsPlansScreen } from './screens/SettingsPlansScreen';
 import { SettingsStaffScreen } from './screens/SettingsStaffScreen';
 import { SettingsActivityScreen } from './screens/SettingsActivityScreen';
@@ -45,6 +46,7 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/onboarding/plan" element={<OnboardingPlanScreen />} />
               <Route path="/onboarding/connect" element={<OnboardingConnectScreen />} />
+              <Route path="/onboarding/health" element={<HealthReportScreen />} />
 
               <Route element={<DashboardLayout />}>
                 <Route path="/overview" element={<OverviewScreen />} />

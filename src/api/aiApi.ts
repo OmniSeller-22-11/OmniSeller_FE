@@ -82,6 +82,40 @@ export interface RadarEvidence {
   basis: string;
 }
 
+export interface HealthItem {
+  title: string;
+  subtitle: string | null;
+  impactWeekly: number;
+  confidence: number;
+  basis: string;
+  suggestion: string | null;
+  actionPath: string | null;
+}
+
+export interface HealthSection {
+  key: 'loss_skus' | 'losing_campaigns' | 'listing_violations';
+  title: string;
+  description: string;
+  locked: boolean;
+  requiredPlan: string | null;
+  failed: boolean;
+  count: number;
+  weeklyTotal: number;
+  items: HealthItem[];
+}
+
+export interface HealthReportResponse {
+  generatedAt: string;
+  ready: boolean;
+  shopCount: number;
+  syncedShopCount: number;
+  firstSyncAt: string | null;
+  windowDays: number;
+  productCount: number;
+  soldProductCount: number;
+  sections: HealthSection[];
+}
+
 export interface AiReminderResponse {
   id: string;
   reminderType:
@@ -192,6 +226,9 @@ export const aiApi = {
 
   snoozeReminder: (id: string, days: number) =>
     api.patch<ApiResponse<AiReminderResponse>>(`/ai/reminders/${id}/snooze`, { days }),
+
+  getHealthReport: (workspaceId: string) =>
+    api.get<ApiResponse<HealthReportResponse>>(`/workspaces/${workspaceId}/ai/health-report`),
 
   scanReminders: (workspaceId: string) =>
     api.post<ApiResponse<AiReminderResponse[]>>(`/workspaces/${workspaceId}/ai/reminders/scan`),
