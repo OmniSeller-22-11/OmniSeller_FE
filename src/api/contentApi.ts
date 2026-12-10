@@ -1,20 +1,6 @@
 import api from './axiosInstance';
 import type { ApiResponse } from './authApi';
-
-export interface ContentCheckDto {
-  id: string;
-  productListingId: string;
-  score: number;
-  maxScore: number;
-  bannedWordsResult: string;
-  bannedWordsDetail: Record<string, unknown>;
-  titleLengthResult: string;
-  seoKeywordsResult: string;
-  seoKeywordsDetail: Record<string, unknown>;
-  listingRulesResult: string;
-  formattingResult: string;
-  checkedAt: string;
-}
+import type { ListingCriterionDto } from './productApi';
 
 export type ContentChannel = 'shopee' | 'tiktok_shop';
 export type ContentSeverity = 'critical' | 'warning' | 'info';
@@ -56,20 +42,35 @@ export interface ContentScanDto {
   rewriteClean: boolean;
 }
 
+export interface ListingAuditRowDto {
+  productId: string;
+  productName: string;
+  productSku: string | null;
+  channel: string;
+  shopNames: string[];
+  score: number;
+  criteria: ListingCriterionDto[];
+  criticalRuleCount: number;
+  warningRuleCount: number;
+  ruleHits: ContentRuleHitDto[];
+  needsFix: boolean;
+}
+
+export interface ListingAuditReportDto {
+  rows: ListingAuditRowDto[];
+  averageScore: number | null;
+  needsFixCount: number;
+  bannedCount: number;
+  unlistedCount: number;
+  truncated: boolean;
+  rulesVersion: string | null;
+  passScore: number;
+}
+
 export const contentApi = {
   scan: (workspaceId: string, body: ContentScanRequest, signal?: AbortSignal) =>
     api.post<ApiResponse<ContentScanDto>>(`/workspaces/${workspaceId}/content-checks/scan`, body, { signal }),
 
-  getByWorkspace: (workspaceId: string) =>
-    api.get<ApiResponse<ContentCheckDto[]>>(`/workspaces/${workspaceId}/content-checks`),
-
-  getByProductListing: (workspaceId: string, productListingId: string) =>
-    api.get<ApiResponse<ContentCheckDto[]>>(
-      `/workspaces/${workspaceId}/content-checks/listing/${productListingId}`
-    ),
-
-  triggerCheck: (workspaceId: string, productListingId: string) =>
-    api.post<ApiResponse<ContentCheckDto>>(`/workspaces/${workspaceId}/content-checks`, {
-      productListingId,
-    }),
+  getListingAudit: (workspaceId: string) =>
+    api.get<ApiResponse<ListingAuditReportDto>>(`/workspaces/${workspaceId}/content-checks/listings`),
 };
