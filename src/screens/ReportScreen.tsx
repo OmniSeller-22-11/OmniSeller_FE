@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { reportApi, type DailyBreakdownDto, type OrderHeaderDto } from '../api/reportApi';
+import { reportApi, type DailyBreakdownDto, type OrderHeaderDto, type ReportAnomalyDto } from '../api/reportApi';
+import type { AiReportInputs, AiReportMetric } from '../api/aiApi';
 import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
+import { useAiAssistant, useAiPageContext } from '../contexts/AiAssistantContext';
+import { useReportBreakdown } from '../hooks/useReportBreakdown';
 import { Button, EmptyState, PageContainer, PageHeader, SectionCard, Skeleton } from '../components/ui';
 import { useToast } from '../components/ui/Toast';
-import { RevenueChart } from '../components/overview/RevenueChart';
+import { RevenueChart, type RevenueChartMarker } from '../components/overview/RevenueChart';
+import { ReportBreakdown } from '../components/report/ReportBreakdown';
 import { ChannelMark } from '../components/shared/ChannelMark';
 import { formatCount, formatRelativeTime, formatVnd, formatVndCompact, percentChange } from '../utils/format';
 
@@ -19,8 +23,30 @@ const ORDER_STATUS: Record<string, { label: string; className: string }> = {
   cancelled: { label: 'Đã hủy', className: 'bg-error-container text-on-error-container' },
 };
 
-function totals(rows: DailyBreakdownDto[]) {
-  return rows.reduce((acc, row) => ({ gmv: acc.gmv + row.gmv, orders: acc.orders + row.orders, profit: acc.profit + row.netProfit }), { gmv: 0, orders: 0, profit: 0 });
+const METRIC_QUESTION: Record<AiReportMetric, string> = {
+  gmv: 'Vì sao doanh thu kỳ này thay đổi so với kỳ trước?',
+  orders: 'Vì sao số đơn kỳ này thay đổi so với kỳ trước?',
+  aov: 'Vì sao giá trị đơn trung bình thay đổi?',
+  profit: 'Lãi sau phí kỳ này đến từ đâu và SKU nào đang lỗ?',
+  day: 'Vì sao ngày này khác thường và tôi nên kiểm tra gì?',
+};
+
+function coverageText(pct: number | null): string {
+  if (pct === null) return '';
+  return pct >= 99.95 ? 'Mọi SKU đã có giá vốn' : `Tính trên ${pct.toLocaleString('vi-VN', { maximumFractionDigits: 0 })}% doanh thu có giá vốn`;
+}
+
+function shortDate(iso: string): string {
+  const [, month, day] = iso.split('-');
+  return `${Number(day)}/${Number(month)}`;
+}
+
+function anomalyText(anomaly: ReportAnomalyDto): string {
+  const what = anomaly.metric === 'gmv' ? 'doanh thu' : 'số đơn';
+  const value = anomaly.metric === 'gmv' ? formatVnd(anomaly.value) : `${formatCount(anomaly.value)} đơn`;
+  const baseline = anomaly.metric === 'gmv' ? formatVnd(anomaly.baseline) : `${formatCount(anomaly.baseline)} đơn`;
+  const deviation = Math.abs(anomaly.deviationPct).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
+  return `Ngày ${shortDate(anomaly.date)} ${what} ${value}, ${anomaly.direction === 'drop' ? 'thấp' : 'cao'} hơn ${deviation}% so với mức thường ngày ${baseline}`;
 }
 
 const Delta: React.FC<{ value: number | null }> = ({ value }) => {
@@ -41,27 +67,16 @@ export const ReportScreen: React.FC = () => {
   const { workspace } = useAuth();
   const { toast } = useToast();
   const { shops } = useWorkspaceSignals();
+  const assistant = useAiAssistant();
   const [range, setRange] = useState<Range>(14);
-  const [daily, setDaily] = useState<DailyBreakdownDto[]>([]);
+  const [shopId, setShopId] = useState<string | null>(null);
   const [orders, setOrders] = useState<OrderHeaderDto[]>([]);
   const [orderPage, setOrderPage] = useState(0);
   const [orderTotalPages, setOrderTotalPages] = useState(0);
-  const [loadingChart, setLoadingChart] = useState(true);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-
-  useEffect(() => {
-    if (!workspace) return;
-    setLoadingChart(true);
-    reportApi
-      .getDailyBreakdown(workspace.id, range * 2)
-      .then((res) => setDaily(res.data.data ?? []))
-      .catch(() => {
-        setDaily([]);
-        toast('error', 'Chưa tải được số liệu theo ngày. Thử tải lại trang.');
-      })
-      .finally(() => setLoadingChart(false));
-  }, [workspace, range, toast]);
+  const { report, loading: loadingChart, error: reportError, reload } = useReportBreakdown(range, shopId);
+  const activeShopId = shopId && shops.some((shop) => shop.id === shopId) ? shopId : null;
 
   const loadOrders = useCallback(
     async (page: number) => {
@@ -82,29 +97,42 @@ export const ReportScreen: React.FC = () => {
       .finally(() => setLoadingOrders(false));
   }, [loadOrders]);
 
-  const current = useMemo(() => daily.slice(-range), [daily, range]);
-  const previous = useMemo(() => (daily.length >= range * 2 ? daily.slice(-range * 2, -range) : []), [daily, range]);
-  const now = totals(current);
-  const before = totals(previous);
-  const hasPrevious = previous.length === range && before.orders > 0;
-  const shopById = useMemo(() => new Map(shops.map((shop) => [shop.id, shop])), [shops]);
+  const reportInputs = useMemo<AiReportInputs>(() => ({ days: range }), [range]);
+  useAiPageContext({ screen: 'report', label: `Báo cáo ${range} ngày`, template: 'report_explain', shopId: activeShopId ?? undefined, reportInputs });
 
-  const kpis = [
-    { label: 'Doanh thu', value: formatVndCompact(now.gmv), full: formatVnd(now.gmv), delta: hasPrevious ? percentChange(now.gmv, before.gmv) : null },
-    { label: 'Lợi nhuận ròng', value: formatVndCompact(now.profit), full: formatVnd(now.profit), delta: hasPrevious ? percentChange(now.profit, before.profit) : null },
-    { label: 'Đơn hàng', value: formatCount(now.orders), full: '', delta: hasPrevious ? percentChange(now.orders, before.orders) : null },
-    {
-      label: 'Giá trị đơn trung bình',
-      value: now.orders > 0 ? formatVndCompact(now.gmv / now.orders) : '—',
-      full: now.orders > 0 ? formatVnd(Math.round(now.gmv / now.orders)) : '',
-      delta: hasPrevious && before.orders > 0 && now.orders > 0 ? percentChange(now.gmv / now.orders, before.gmv / before.orders) : null,
-    },
+  const explain = (metric: AiReportMetric, date?: string) => {
+    assistant.openAssistant(false);
+    void assistant.ask(METRIC_QUESTION[metric], 'report_explain', { reportInputs: { days: range, metric, date } });
+  };
+
+  const chartData = useMemo<DailyBreakdownDto[]>(
+    () => (report?.daily ?? []).filter((point) => point.current).map((point) => ({ date: point.date, gmv: point.gmv, orders: point.orders, netProfit: point.profit })),
+    [report],
+  );
+  const markers = useMemo<RevenueChartMarker[]>(
+    () => (report?.anomalies ?? []).map((anomaly) => ({ date: anomaly.date, tone: anomaly.direction, label: anomalyText(anomaly) })),
+    [report],
+  );
+  const now = report?.current;
+  const before = report?.previous;
+  const hasPrevious = Boolean(before && before.orders > 0);
+  const shopById = useMemo(() => new Map(shops.map((shop) => [shop.id, shop])), [shops]);
+  const costed = Boolean(now && now.costedRevenue > 0);
+  const showProfit = costed;
+
+  const kpis: Array<{ label: string; value: string; full: string; delta: number | null; metric: AiReportMetric | null; note?: string; negative?: boolean }> = [
+    { label: 'Doanh thu', value: now ? formatVndCompact(now.gmv) : '—', full: now ? formatVnd(now.gmv) : '', delta: now && before && hasPrevious ? percentChange(now.gmv, before.gmv) : null, metric: 'gmv' },
+    costed && now && before
+      ? { label: 'Lãi sau phí', value: formatVndCompact(now.profit), full: `${formatVnd(now.profit)}, chưa trừ quảng cáo`, delta: before.costedRevenue > 0 && before.profit !== 0 ? percentChange(now.profit, before.profit) : null, metric: 'profit', note: coverageText(now.profitCoveragePct), negative: now.profit < 0 }
+      : { label: 'Lãi sau phí', value: '—', full: '', delta: null, metric: null, note: now && now.orders > 0 ? 'Nhập giá vốn sản phẩm để tính lãi' : undefined },
+    { label: 'Đơn hàng', value: now ? formatCount(now.orders) : '—', full: now && now.cancelledOrders > 0 ? `${formatCount(now.cancelledOrders)} đơn huỷ không tính` : '', delta: now && before && hasPrevious ? percentChange(now.orders, before.orders) : null, metric: 'orders' },
+    { label: 'Giá trị đơn trung bình', value: now && now.orders > 0 ? formatVndCompact(now.aov) : '—', full: now && now.orders > 0 ? formatVnd(now.aov) : '', delta: now && before && hasPrevious && now.orders > 0 ? percentChange(now.aov, before.aov) : null, metric: 'aov' },
   ];
 
   const exportCsv = () => {
-    const header = 'Ngày,Doanh thu,Đơn hàng,Lợi nhuận ròng';
-    const lines = current.map((row) => `${row.date},${row.gmv},${row.orders},${row.netProfit}`);
-    const blob = new Blob([`﻿${[header, ...lines].join('\n')}`], { type: 'text/csv;charset=utf-8' });
+    const header = 'Ngày,Doanh thu,Đơn hàng,Đơn huỷ';
+    const lines = (report?.daily ?? []).filter((row) => row.current).map((row) => `${row.date},${row.gmv},${row.orders},${row.cancelledOrders}`);
+    const blob = new Blob([`\uFEFF${[header, ...lines].join('\n')}`], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -113,15 +141,27 @@ export const ReportScreen: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const hasSales = now.orders > 0;
+  const hasSales = Boolean(now && now.orders > 0);
 
   return (
     <PageContainer>
       <PageHeader
         title="Báo cáo"
-        description="Doanh thu, lợi nhuận và đơn hàng của mọi kênh, so với kỳ trước để thấy shop đang đi lên hay đi xuống."
+        description="Doanh thu, lãi sau phí và đơn hàng của mọi kênh, so với kỳ trước và tách ra vì đâu tăng hay giảm. Doanh thu không tính đơn huỷ."
         actions={
           <>
+            <label className="sr-only" htmlFor="report-shop">Gian hàng</label>
+            <select
+              id="report-shop"
+              value={activeShopId ?? ''}
+              onChange={(event) => setShopId(event.target.value || null)}
+              className="h-10 max-w-[220px] rounded-full border border-brand-line bg-white pl-4 pr-9 text-[13px] font-semibold text-brand-ink cursor-pointer"
+            >
+              <option value="">Tất cả gian hàng</option>
+              {shops.map((shop) => (
+                <option key={shop.id} value={shop.id}>{shop.shopName}</option>
+              ))}
+            </select>
             <div role="radiogroup" aria-label="Khoảng thời gian" className="flex h-10 p-1 rounded-full bg-white border border-brand-line">
               {([7, 14, 30] as Range[]).map((value) => (
                 <button
@@ -136,25 +176,52 @@ export const ReportScreen: React.FC = () => {
                 </button>
               ))}
             </div>
-            <Button variant="outline" onClick={exportCsv} disabled={current.length === 0} leftIcon={<span className="material-symbols-outlined text-[19px]">download</span>}>
+            <Button variant="outline" onClick={exportCsv} disabled={!report} leftIcon={<span className="material-symbols-outlined text-[19px]">download</span>}>
               Tải CSV
             </Button>
           </>
         }
       />
 
+      {reportError && (
+        <div className="rounded-[18px] border border-error/20 bg-error-container/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[14px] text-on-error-container">{reportError}</p>
+          <Button size="sm" variant="outline" onClick={reload}>Tải lại</Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="min-w-0 rounded-[20px] bg-white border border-brand-line p-4 sm:p-5">
-            <p className="text-[13px] text-brand-muted">{kpi.label}</p>
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[13px] text-brand-muted">{kpi.label}</p>
+              {kpi.metric && hasSales && (
+                <button
+                  type="button"
+                  onClick={() => kpi.metric && explain(kpi.metric)}
+                  aria-label={`Giải thích ${kpi.label.toLowerCase()}`}
+                  title="Giải thích bằng AI"
+                  className="-mr-1 -mt-1 w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-brand-muted hover:bg-brand-paper hover:text-brand-ink cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
+                </button>
+              )}
+            </div>
             {loadingChart ? (
               <Skeleton className="mt-2 h-8 w-28" />
             ) : (
-              <p title={kpi.full || undefined} className={`mt-1 font-display text-[24px] sm:text-[28px] leading-tight font-bold tracking-[-0.03em] tabular-nums ${kpi.label === 'Lợi nhuận ròng' && now.profit < 0 ? 'text-brand-accent' : 'text-brand-ink'}`}>
+              <p title={kpi.full || undefined} className={`mt-1 font-display text-[24px] sm:text-[28px] leading-tight font-bold tracking-[-0.03em] tabular-nums ${kpi.negative ? 'text-brand-accent' : 'text-brand-ink'}`}>
                 {kpi.value}
               </p>
             )}
-            <div className="mt-2">{!loadingChart && <Delta value={kpi.delta} />}</div>
+            <div className="mt-2">
+              {!loadingChart && (
+                <>
+                  {(kpi.delta !== null || !kpi.note) && <Delta value={kpi.delta} />}
+                  {kpi.note && <span className="block mt-0.5 text-[12px] text-brand-muted">{kpi.note}</span>}
+                </>
+              )}
+            </div>
           </div>
         ))}
       </div>
@@ -162,25 +229,54 @@ export const ReportScreen: React.FC = () => {
       <section aria-label="Biểu đồ doanh thu" className="relative overflow-hidden rounded-[26px] bg-brand-ink text-brand-paper p-5 sm:p-7">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(rgba(248,243,235,0.06)_1px,transparent_1px)] [background-size:22px_22px]" />
         <div className="relative flex items-center justify-between gap-4">
-          <h2 className="text-[15px] font-semibold">Doanh thu và lợi nhuận từng ngày</h2>
+          <h2 className="text-[15px] font-semibold">{showProfit ? 'Doanh thu và lãi sau phí từng ngày' : 'Doanh thu từng ngày'}</h2>
           <div className="hidden sm:flex items-center gap-5 text-[12px] text-brand-paper/65">
             <span className="flex items-center gap-2"><span className="w-4 h-[3px] rounded-full bg-brand-kraft" />Doanh thu</span>
-            <span className="flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-brand-paper" />Lợi nhuận ròng</span>
+            {showProfit && <span className="flex items-center gap-2"><span className="w-4 border-t-2 border-dashed border-brand-paper" />Lãi sau phí</span>}
+            {markers.length > 0 && <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full border-2 border-[#FF8A80]" />Ngày bất thường</span>}
           </div>
         </div>
         <div className="relative mt-5">
           {loadingChart ? (
             <Skeleton tone="ink" className="h-[280px] w-full rounded-[16px]" />
-          ) : hasSales && current.length > 1 ? (
-            <RevenueChart data={current} height={280} />
+          ) : hasSales && chartData.length > 1 ? (
+            <RevenueChart data={chartData} height={280} showProfit={showProfit} markers={markers} onMarkerSelect={(date) => explain('day', date)} />
           ) : (
             <div className="h-[280px] rounded-[18px] border border-dashed border-white/15 flex flex-col items-center justify-center text-center px-6">
               <p className="font-display text-[18px] font-bold">Chưa có đơn trong {range} ngày qua</p>
-              <p className="mt-1 max-w-[380px] text-[14px] text-brand-paper/65">Biểu đồ sẽ hiện khi gian hàng có đơn mới sau lần đồng bộ tới.</p>
+              <p className="mt-1 max-w-[380px] text-[14px] text-brand-paper/65">Biểu đồ hiện khi có đơn. Nhập file đơn hàng xuất từ Seller Center ở trang Gian hàng.</p>
             </div>
           )}
         </div>
+        {!loadingChart && report && report.anomalies.length > 0 && (
+          <ul className="relative mt-4 flex flex-col gap-2">
+            {report.anomalies.map((anomaly) => (
+              <li key={anomaly.date} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[14px] bg-white/[0.06] px-3.5 py-2.5">
+                <span className="flex items-center gap-2.5 text-[13px] text-brand-paper/85">
+                  <span className={`w-2.5 h-2.5 shrink-0 rounded-full border-2 ${anomaly.direction === 'drop' ? 'border-[#FF8A80]' : 'border-brand-paper'}`} aria-hidden="true" />
+                  {anomalyText(anomaly)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => explain('day', anomaly.date)}
+                  className="h-8 px-3 rounded-full bg-brand-paper text-brand-ink text-[12px] font-semibold cursor-pointer hover:bg-white"
+                >
+                  Giải thích ngày này
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
+
+      {report && hasSales && (
+        <SectionCard
+          title="Doanh thu thay đổi vì đâu"
+          description="Tách theo số đơn và giá trị đơn, theo kênh và theo SKU. Mỗi cột cộng lại đúng bằng doanh thu kỳ này."
+        >
+<ReportBreakdown report={report} />
+        </SectionCard>
+      )}
 
       <SectionCard
         title="Đơn hàng gần đây"

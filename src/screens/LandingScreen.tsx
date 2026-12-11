@@ -240,7 +240,7 @@ const FeatureRows: React.FC = () => {
           <PointList
             slot="features.channels.points"
             label="Lợi ích của tính năng đa kênh"
-            points={['Đồng bộ sản phẩm và đơn hàng từ Shopee, TikTok Shop, website', 'Cảnh báo khi mặt hàng sắp hết', 'Doanh thu và lãi tách theo từng kênh']}
+            points={['Gom sản phẩm và đơn hàng từ Shopee, TikTok Shop, website về một chỗ', 'Cảnh báo khi mặt hàng sắp hết', 'Doanh thu và lãi tách theo từng kênh']}
           />
         </div>
         <EBox slot="features.channels.card" label="Thẻ doanh thu minh hoạ" className="rounded-[28px] border border-brand-line bg-white p-6 sm:p-8">
@@ -328,7 +328,7 @@ const StepsList: React.FC = () => {
     {
       items: [
         { title: 'Tạo tài khoản, chọn gói', body: 'Điền email và tên cửa hàng, rồi chọn gói theo số gian hàng bạn đang có.' },
-        { title: 'Kết nối gian hàng', body: 'Liên kết Shopee, TikTok Shop hoặc website. Sản phẩm và đơn hàng tự đồng bộ về.' },
+        { title: 'Thêm gian hàng, nhập dữ liệu', body: 'Thêm gian hàng Shopee, TikTok Shop hoặc website, rồi nhập file sản phẩm và đơn hàng xuất từ Seller Center. Đồng bộ tự động bật khi sàn cấp quyền API.' },
         { title: 'Nhập giá vốn, xem lãi thật', body: 'Thêm giá vốn và chi phí. Nền tảng tính lãi từng đơn và gợi ý giá bán.' },
       ],
     }

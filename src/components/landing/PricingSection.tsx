@@ -33,7 +33,7 @@ function planLines(plan: PlanResponse): string[] {
     limitLabel(plan.maxShops, 'gian hàng'),
     limitLabel(plan.maxStaff, 'nhân viên'),
     `${limitLabel(plan.aiQuotaMonthly, 'lượt AI')} mỗi tháng`,
-    `Đồng bộ đơn mỗi ${plan.syncIntervalMin} phút`,
+    `Đồng bộ API mỗi ${plan.syncIntervalMin} phút khi sàn cấp quyền`,
     ...plan.featureFlags.map((flag) => FEATURE_LABEL[flag] ?? flag),
   ];
 }

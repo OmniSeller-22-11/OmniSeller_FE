@@ -38,7 +38,12 @@ export const SETTINGS_ITEMS: NavItem[] = [
   { route: 'settings-activity', path: '/settings/activity', label: 'Nhật ký hoạt động', icon: 'history' },
 ];
 
-const ALL_ITEMS = [...NAV_GROUPS.flatMap((group) => group.items), ...SETTINGS_ITEMS];
+export const ADMIN_GROUP: NavGroup = {
+  label: 'Quản trị 22.11',
+  items: [{ route: 'admin-ai-costs', path: '/admin/ai-costs', label: 'Chi phí AI', icon: 'payments' }],
+};
+
+const ALL_ITEMS = [...NAV_GROUPS.flatMap((group) => group.items), ...SETTINGS_ITEMS, ...ADMIN_GROUP.items];
 
 export function routeForPath(pathname: string): NavItem {
   if (pathname.startsWith('/products/')) return ALL_ITEMS.find((item) => item.route === 'products') ?? ALL_ITEMS[0];

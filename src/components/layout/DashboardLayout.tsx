@@ -6,8 +6,13 @@ import { Header } from '../Header';
 import { CommandPalette, type PaletteAction } from './CommandPalette';
 import { initialsOf, routeForPath } from './navigation';
 import { useAuth } from '../../hooks/useAuth';
+import { useWorkspaces } from '../../hooks/useWorkspaces';
 import { useToast } from '../ui/Toast';
 import { WorkspaceSignalsProvider, useWorkspaceSignals } from '../../contexts/WorkspaceSignalsContext';
+import { AiAssistantProvider, useAiAssistant } from '../../contexts/AiAssistantContext';
+import { AiSidePanel } from '../ai/AiSidePanel';
+import { AskAiFloatingButton } from '../ai/AskAiFloatingButton';
+import { BillingNotice } from '../billing/BillingNotice';
 
 function formatClock(date: Date): string {
   return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -17,9 +22,11 @@ const DashboardShell: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
-  const { user, workspace, logout } = useAuth();
+  const { user, workspace, logout, switchWorkspace } = useAuth();
+  const workspaces = useWorkspaces();
   const { toast } = useToast();
-  const { shops, openReminders, subscription, syncing, lastSyncRequestedAt, quickSync } = useWorkspaceSignals();
+  const { shops, openReminders, subscription, aiUsage, syncing, lastSyncRequestedAt, quickSync } = useWorkspaceSignals();
+  const assistant = useAiAssistant();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -62,18 +69,25 @@ const DashboardShell: React.FC = () => {
       navigate('/stores');
       return;
     }
-    const { requested, failed } = await quickSync();
-    if (requested === 0) {
+    const result = await quickSync();
+    if (result.requested === 0) {
       toast('warning', 'Các gian hàng đều đã hết hạn kết nối. Kết nối lại trong trang Gian hàng để đồng bộ.');
       return;
     }
-    if (failed === 0) {
-      toast('success', `Đã gửi yêu cầu đồng bộ ${requested} gian hàng. Dữ liệu mới sẽ có sau ít phút.`);
-    } else if (failed < requested) {
-      toast('warning', `Đã gửi ${requested - failed}/${requested} gian hàng. ${failed} gian hàng chưa nhận yêu cầu, thử lại sau.`);
-    } else {
+    if (result.unsent === result.requested) {
       toast('error', 'Không gửi được yêu cầu đồng bộ. Kiểm tra kết nối mạng rồi thử lại.');
+      return;
     }
+    if (result.failed > 0) {
+      const done = result.completed > 0 ? `Đã đồng bộ ${result.completed}/${result.requested} gian hàng. ` : '';
+      toast('warning', `${done}${result.failed} gian hàng chưa đồng bộ được: ${result.failureMessage ?? 'sàn chưa trả dữ liệu'}. Trong lúc chờ, dùng Nhập file ở trang Gian hàng.`);
+      return;
+    }
+    if (result.pending > 0 || result.unsent > 0) {
+      toast('info', `Đã đồng bộ ${result.completed}/${result.requested} gian hàng. Số còn lại vẫn đang chạy, kết quả có trong Nhật ký ở trang Gian hàng.`);
+      return;
+    }
+    toast('success', `Đã đồng bộ ${result.completed} gian hàng.`);
   }, [shops.length, quickSync, toast, navigate]);
 
   const handleLogout = useCallback(async () => {
@@ -83,13 +97,14 @@ const DashboardShell: React.FC = () => {
 
   const paletteActions = useMemo<PaletteAction[]>(
     () => [
+      { id: 'ask-ai', label: 'Hỏi Trợ lý AI', hint: 'Ctrl J, dùng đoạn đang bôi đen', icon: 'auto_awesome', run: () => assistant.openAssistant(true) },
       { id: 'sync', label: 'Đồng bộ tất cả gian hàng', hint: 'Lấy đơn và tồn kho mới', icon: 'sync', run: () => void handleQuickSync() },
       { id: 'connect', label: 'Kết nối gian hàng mới', hint: 'Shopee, TikTok Shop, website', icon: 'add_link', run: () => go('/stores') },
       { id: 'reminders', label: 'Xem việc AI nhắc', hint: `${openReminders.length} việc đang mở`, icon: 'notifications', run: () => go('/ai-tasks') },
       { id: 'profit', label: 'Tính lợi nhuận một sản phẩm', hint: 'Phí sàn, giá vốn, quảng cáo', icon: 'calculate', run: () => go('/pricing') },
       { id: 'logout', label: 'Đăng xuất', hint: user?.email ?? '', icon: 'logout', run: () => void handleLogout() },
     ],
-    [handleQuickSync, handleLogout, go, openReminders.length, user?.email],
+    [handleQuickSync, handleLogout, go, openReminders.length, user?.email, assistant],
   );
 
   const userName = user?.name || 'Người dùng';
@@ -122,12 +137,13 @@ const DashboardShell: React.FC = () => {
         onClose={() => setSidebarOpen(false)}
         workspaceName={workspace?.name ?? ''}
         planName={subscription?.planName ?? workspace?.planName ?? ''}
-        aiUsed={subscription ? subscription.aiUsedCount : null}
-        aiQuota={subscription ? subscription.aiQuotaMonthly : null}
+        aiUsed={aiUsage ? aiUsage.used : null}
+        aiQuota={aiUsage ? aiUsage.quota : null}
         reminderCount={openReminders.length}
+        showAdmin={user?.platformAdmin === true}
       />
 
-      <div className="lg:pl-[264px]">
+      <div className={`lg:pl-[264px] transition-[padding] duration-200 ${assistant.open ? 'xl:pr-[420px]' : ''}`}>
         <Header
           workspaceName={workspace?.name ?? ''}
           pageLabel={current.label}
@@ -145,8 +161,19 @@ const DashboardShell: React.FC = () => {
           userInitials={initialsOf(userName)}
           onNavigate={go}
           onLogout={() => void handleLogout()}
+          workspaces={workspaces}
+          currentWorkspaceId={workspace?.id}
+          onSwitchWorkspace={(workspaceId) => {
+            switchWorkspace(workspaceId)
+              .then(() => {
+                toast('success', 'Đã chuyển workspace.');
+                navigate('/overview');
+              })
+              .catch(() => toast('error', 'Chưa chuyển được workspace. Thử lại sau ít phút.'));
+          }}
         />
         <main id="main" className="w-full pt-16 min-h-dvh">
+          {location.pathname !== '/settings/plans' && <BillingNotice subscription={subscription} onOpenPlans={() => go('/settings/plans')} />}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
@@ -161,6 +188,23 @@ const DashboardShell: React.FC = () => {
         </main>
       </div>
 
+      {assistant.liveSelection && <AskAiFloatingButton selection={assistant.liveSelection} onAsk={() => assistant.openAssistant(true)} />}
+
+      <AnimatePresence>
+        {assistant.open && (
+          <motion.div
+            key="ai-panel"
+            initial={reduceMotion ? { opacity: 0 } : { x: 24, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={reduceMotion ? { opacity: 0 } : { x: 24, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed top-16 right-0 bottom-0 z-40 w-full sm:w-[420px]"
+          >
+            <AiSidePanel />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNavigate={go} actions={paletteActions} />
     </div>
   );
@@ -168,6 +212,8 @@ const DashboardShell: React.FC = () => {
 
 export const DashboardLayout: React.FC = () => (
   <WorkspaceSignalsProvider>
-    <DashboardShell />
+    <AiAssistantProvider>
+      <DashboardShell />
+    </AiAssistantProvider>
   </WorkspaceSignalsProvider>
 );

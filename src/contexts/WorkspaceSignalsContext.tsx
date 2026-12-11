@@ -1,19 +1,31 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { shopApi, type ShopResponseDto } from '../api/shopApi';
+import { shopApi, type ShopResponseDto, type SyncJobDto } from '../api/shopApi';
 import { aiApi, type AiReminderResponse } from '../api/aiApi';
-import { billingApi, type SubscriptionResponse } from '../api/billingApi';
+import { billingApi, type AiUsageResponse, type SubscriptionResponse } from '../api/billingApi';
 import { needsReconnect } from '../config/channels';
 
 export interface QuickSyncResult {
   requested: number;
+  completed: number;
   failed: number;
+  pending: number;
+  unsent: number;
+  failureMessage: string | null;
 }
+
+type ShopSyncOutcome = { status: 'completed' | 'failed' | 'pending' | 'unsent'; message: string | null };
+
+const SYNC_POLLS = 6;
+const SYNC_POLL_MS = 2000;
+const ACTIVE_JOB: ReadonlyArray<SyncJobDto['status']> = ['queued', 'running', 'retrying'];
+const EMPTY_SYNC: QuickSyncResult = { requested: 0, completed: 0, failed: 0, pending: 0, unsent: 0, failureMessage: null };
 
 interface WorkspaceSignalsValue {
   shops: ShopResponseDto[];
   openReminders: AiReminderResponse[];
   subscription: SubscriptionResponse | null;
+  aiUsage: AiUsageResponse | null;
   loaded: boolean;
   syncing: boolean;
   lastSyncRequestedAt: Date | null;
@@ -31,6 +43,7 @@ export const WorkspaceSignalsProvider: React.FC<{ children: React.ReactNode }> =
   const [shops, setShops] = useState<ShopResponseDto[]>([]);
   const [openReminders, setOpenReminders] = useState<AiReminderResponse[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null);
+  const [aiUsage, setAiUsage] = useState<AiUsageResponse | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [lastSyncRequestedAt, setLastSyncRequestedAt] = useState<Date | null>(null);
@@ -59,9 +72,18 @@ export const WorkspaceSignalsProvider: React.FC<{ children: React.ReactNode }> =
     if (!workspaceId) return;
     try {
       const res = await billingApi.getSubscription(workspaceId);
-      setSubscription(res.data.data ?? null);
-    } catch {
+      const current = res.data.data ?? null;
+      setSubscription(current);
+      setAiUsage(current ? { used: current.aiUsedCount, quota: current.aiQuotaMonthly, resetDate: current.aiQuotaResetDate } : null);
       return;
+    } catch {
+      setSubscription(null);
+    }
+    try {
+      const res = await billingApi.getAiUsage(workspaceId);
+      setAiUsage(res.data.data ?? null);
+    } catch {
+      setAiUsage(null);
     }
   }, [workspaceId]);
 
@@ -77,16 +99,42 @@ export const WorkspaceSignalsProvider: React.FC<{ children: React.ReactNode }> =
   }, [workspaceId, refreshShops, refreshReminders, refreshSubscription]);
 
   const quickSync = useCallback(async (): Promise<QuickSyncResult> => {
-    if (!workspaceId) return { requested: 0, failed: 0 };
+    if (!workspaceId) return EMPTY_SYNC;
     const targets = shops.filter((shop) => !needsReconnect(shop.connectionStatus));
-    if (targets.length === 0) return { requested: 0, failed: 0 };
+    if (targets.length === 0) return EMPTY_SYNC;
+    const syncShop = async (shopId: string): Promise<ShopSyncOutcome> => {
+      let job: SyncJobDto;
+      try {
+        job = (await shopApi.triggerSync(workspaceId, shopId)).data.data;
+      } catch {
+        return { status: 'unsent', message: null };
+      }
+      try {
+        for (let attempt = 0; attempt < SYNC_POLLS && ACTIVE_JOB.includes(job.status); attempt++) {
+          await new Promise((resolve) => window.setTimeout(resolve, SYNC_POLL_MS));
+          job = (await shopApi.getSyncJob(workspaceId, shopId, job.id)).data.data;
+        }
+      } catch {
+        return { status: 'pending', message: null };
+      }
+      if (job.status === 'completed') return { status: 'completed', message: null };
+      if (job.status === 'failed') return { status: 'failed', message: job.errorMessage };
+      return { status: 'pending', message: null };
+    };
     setSyncing(true);
     try {
-      const results = await Promise.allSettled(targets.map((shop) => shopApi.triggerSync(workspaceId, shop.id)));
-      const failed = results.filter((result) => result.status === 'rejected').length;
+      const outcomes = await Promise.all(targets.map((shop) => syncShop(shop.id)));
       setLastSyncRequestedAt(new Date());
       await refreshShops();
-      return { requested: targets.length, failed };
+      const count = (status: ShopSyncOutcome['status']) => outcomes.filter((outcome) => outcome.status === status).length;
+      return {
+        requested: targets.length,
+        completed: count('completed'),
+        failed: count('failed'),
+        pending: count('pending'),
+        unsent: count('unsent'),
+        failureMessage: outcomes.find((outcome) => outcome.status === 'failed' && outcome.message)?.message ?? null,
+      };
     } finally {
       setSyncing(false);
     }
@@ -97,6 +145,7 @@ export const WorkspaceSignalsProvider: React.FC<{ children: React.ReactNode }> =
       shops,
       openReminders,
       subscription,
+      aiUsage,
       loaded,
       syncing,
       lastSyncRequestedAt,
@@ -105,7 +154,7 @@ export const WorkspaceSignalsProvider: React.FC<{ children: React.ReactNode }> =
       refreshSubscription,
       quickSync,
     }),
-    [shops, openReminders, subscription, loaded, syncing, lastSyncRequestedAt, refreshShops, refreshReminders, refreshSubscription, quickSync],
+    [shops, openReminders, subscription, aiUsage, loaded, syncing, lastSyncRequestedAt, refreshShops, refreshReminders, refreshSubscription, quickSync],
   );
 
   return <WorkspaceSignalsContext.Provider value={value}>{children}</WorkspaceSignalsContext.Provider>;
@@ -115,13 +164,14 @@ const FALLBACK: WorkspaceSignalsValue = {
   shops: [],
   openReminders: [],
   subscription: null,
+  aiUsage: null,
   loaded: false,
   syncing: false,
   lastSyncRequestedAt: null,
   refreshShops: async () => undefined,
   refreshReminders: async () => undefined,
   refreshSubscription: async () => undefined,
-  quickSync: async () => ({ requested: 0, failed: 0 }),
+  quickSync: async () => EMPTY_SYNC,
 };
 
 export function useWorkspaceSignals(): WorkspaceSignalsValue {

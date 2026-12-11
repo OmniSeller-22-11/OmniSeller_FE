@@ -183,7 +183,7 @@ export const ProductPreview: React.FC = () => {
     {
       data: {
         title: 'Hôm nay, tất cả kênh',
-        syncLabel: 'Đang đồng bộ',
+        syncLabel: 'Dữ liệu cập nhật hôm nay',
         orders: 4286,
         gmv: 842_600_000,
         profit: 126_400_000,

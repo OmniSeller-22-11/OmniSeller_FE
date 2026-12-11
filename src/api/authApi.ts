@@ -3,7 +3,26 @@ import api from './axiosInstance';
 export interface AuthResponseData {
   accessToken: string;
   user: { id: string; email: string; name: string; avatarInitials: string; platformAdmin?: boolean };
-  workspace: { id: string; name: string; planCode: string; planName: string };
+  workspace: { id: string; name: string; planCode: string; planName: string; role?: string; onboardingStep?: string };
+}
+
+export interface InvitationDto {
+  workspaceName: string;
+  email: string;
+  role: string;
+  invitedBy: string | null;
+  expiresAt: string | null;
+  expired: boolean;
+  needsPassword: boolean;
+}
+
+export interface WorkspaceSummaryDto {
+  id: string;
+  name: string;
+  planCode: string | null;
+  planName: string | null;
+  role?: string;
+  onboardingStep?: string;
 }
 
 export interface ApiResponse<T> {
@@ -30,4 +49,14 @@ export const authApi = {
     api.post<ApiResponse<AuthResponseData>>('/auth/refresh', {}, { withCredentials: true }),
 
   logout: () => api.delete<ApiResponse<void>>('/auth/logout'),
+
+  getInvitation: (token: string) => api.get<ApiResponse<InvitationDto>>(`/auth/invitations/${encodeURIComponent(token)}`),
+
+  acceptInvitation: (data: { token: string; name?: string; password?: string }) =>
+    api.post<ApiResponse<AuthResponseData>>('/auth/invitations/accept', data, { withCredentials: true }),
+
+  workspaces: () => api.get<ApiResponse<WorkspaceSummaryDto[]>>('/auth/workspaces'),
+
+  switchWorkspace: (workspaceId: string) =>
+    api.post<ApiResponse<AuthResponseData>>(`/auth/switch-workspace/${workspaceId}`, {}, { withCredentials: true }),
 };

@@ -10,9 +10,12 @@ interface AccountMenuProps {
   onLogout: () => void;
   placement: 'top' | 'bottom';
   trigger: (props: { open: boolean; toggle: () => void }) => React.ReactNode;
+  workspaces?: Array<{ id: string; name: string; planName: string | null }>;
+  currentWorkspaceId?: string;
+  onSwitchWorkspace?: (workspaceId: string) => void;
 }
 
-export const AccountMenu: React.FC<AccountMenuProps> = ({ name, email, initials, onNavigate, onLogout, placement, trigger }) => {
+export const AccountMenu: React.FC<AccountMenuProps> = ({ name, email, initials, onNavigate, onLogout, placement, trigger, workspaces = [], currentWorkspaceId, onSwitchWorkspace }) => {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
@@ -61,6 +64,33 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ name, email, initials,
               </span>
             </div>
             <div className="my-1 h-px bg-brand-line" />
+            {workspaces.length > 1 && onSwitchWorkspace && (
+              <>
+                <p className="px-2.5 pt-1.5 pb-1 text-[12px] text-brand-muted">Chuyển workspace</p>
+                {workspaces.map((item) => {
+                  const current = item.id === currentWorkspaceId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={current}
+                      disabled={current}
+                      onClick={() => {
+                        setOpen(false);
+                        onSwitchWorkspace(item.id);
+                      }}
+                      className="w-full flex items-center gap-3 px-2.5 h-10 rounded-[12px] text-[14px] text-left hover:bg-brand-paper cursor-pointer disabled:cursor-default disabled:hover:bg-transparent"
+                    >
+                      <span className={`material-symbols-outlined text-[20px] ${current ? 'text-brand-ink' : 'text-brand-muted'}`}>{current ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                      {item.planName && <span className="text-[11px] text-brand-muted">{item.planName}</span>}
+                    </button>
+                  );
+                })}
+                <div className="my-1 h-px bg-brand-line" />
+              </>
+            )}
             {SETTINGS_ITEMS.map((item) => (
               <button
                 key={item.route}

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
-import { shopApi, type ShopResponseDto } from '../api/shopApi';
+import { shopApi, type ImportReportType, type ShopResponseDto, type SyncJobDto } from '../api/shopApi';
 import { billingApi, type PlanResponse } from '../api/billingApi';
 import { useAuth } from '../hooks/useAuth';
 import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
@@ -9,10 +9,15 @@ import { Button, ConfirmDialog, EmptyState, PageContainer, PageHeader, Skeleton,
 import { useToast } from '../components/ui/Toast';
 import { ChannelMark } from '../components/shared/ChannelMark';
 import { ConnectShopModal } from '../components/stores/ConnectShopModal';
+import { ReportImportDialog } from '../components/stores/ReportImportDialog';
 import { CHANNELS, CONNECTION_TONE_CLASSES, channelMeta, connectionMeta, hasSyncProblem, needsReconnect, type ChannelKey } from '../config/channels';
 import { formatCount, formatRelativeTime } from '../utils/format';
 
-const ShopMenu: React.FC<{ onDisconnect: () => void; onHistory: () => void }> = ({ onDisconnect, onHistory }) => {
+const SHOP_IMPORT: ImportReportType[] = ['products', 'orders'];
+const SYNC_POLLS = 6;
+const SYNC_POLL_MS = 2000;
+
+const ShopMenu: React.FC<{ onDisconnect: () => void; onHistory: () => void; onSync: () => void }> = ({ onDisconnect, onHistory, onSync }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -41,6 +46,18 @@ const ShopMenu: React.FC<{ onDisconnect: () => void; onHistory: () => void }> = 
       </button>
       {open && (
         <div role="menu" className="absolute right-0 bottom-full mb-2 w-56 rounded-[16px] bg-white border border-brand-line shadow-[0_24px_60px_-24px_rgba(20,20,20,0.45)] p-1.5 z-20">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onSync();
+            }}
+            className="w-full flex items-center gap-2.5 h-10 px-2.5 rounded-[10px] text-[14px] text-brand-ink hover:bg-brand-paper cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[19px] text-brand-muted">sync</span>
+            Đồng bộ qua API
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -81,6 +98,7 @@ export const StoresScreen: React.FC = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [disconnectTarget, setDisconnectTarget] = useState<ShopResponseDto | null>(null);
+  const [importShop, setImportShop] = useState<ShopResponseDto | null>(null);
 
   useEffect(() => {
     billingApi
@@ -99,8 +117,14 @@ export const StoresScreen: React.FC = () => {
     if (!workspace) return;
     setBusyId(shop.id);
     try {
-      await shopApi.triggerSync(workspace.id, shop.id);
-      toast('success', `Đã gửi yêu cầu đồng bộ ${shop.shopName}. Dữ liệu mới sẽ có sau ít phút.`);
+      let job: SyncJobDto = (await shopApi.triggerSync(workspace.id, shop.id)).data.data;
+      for (let attempt = 0; attempt < SYNC_POLLS && (job.status === 'queued' || job.status === 'running' || job.status === 'retrying'); attempt++) {
+        await new Promise((resolve) => window.setTimeout(resolve, SYNC_POLL_MS));
+        job = (await shopApi.getSyncJob(workspace.id, shop.id, job.id)).data.data;
+      }
+      if (job.status === 'completed') toast('success', `Đã đồng bộ ${shop.shopName}.`);
+      else if (job.status === 'failed') toast('warning', job.errorMessage ?? `Chưa đồng bộ được ${shop.shopName}. Dùng Nhập file từ Seller Center.`);
+      else toast('info', `${shop.shopName} đang đồng bộ, kết quả có trong Nhật ký.`);
       await refreshShops();
     } catch {
       toast('error', `Chưa đồng bộ được ${shop.shopName}. Thử lại sau ít phút.`);
@@ -245,6 +269,9 @@ export const StoresScreen: React.FC = () => {
                     </dd>
                   </div>
                 </dl>
+                {!shop.lastSyncedAt && !reconnectNeeded && (
+                  <p className="mt-3 text-[13px] text-brand-muted">Chưa có dữ liệu. Nhập file sản phẩm và đơn hàng xuất từ Seller Center để 22.11 tính lãi.</p>
+                )}
                 <div className="mt-4 flex items-center gap-2">
                   {reconnectNeeded ? (
                     <Button className="flex-1" onClick={() => reconnect(shop)} isLoading={busy} leftIcon={<span className="material-symbols-outlined text-[18px]">link</span>}>
@@ -253,16 +280,16 @@ export const StoresScreen: React.FC = () => {
                   ) : (
                     <Button
                       className="flex-1"
-                      variant="outline"
-                      onClick={() => sync(shop)}
+                      variant={shop.lastSyncedAt ? 'outline' : 'primary'}
+                      onClick={() => setImportShop(shop)}
                       isLoading={busy}
                       disabled={shop.connectionStatus === 'syncing'}
-                      leftIcon={<span className="material-symbols-outlined text-[18px]">sync</span>}
+                      leftIcon={<span className="material-symbols-outlined text-[18px]">upload_file</span>}
                     >
-                      {shop.connectionStatus === 'syncing' ? 'Đang đồng bộ' : 'Đồng bộ ngay'}
+                      {shop.connectionStatus === 'syncing' ? 'Đang đồng bộ' : 'Nhập file'}
                     </Button>
                   )}
-                  <ShopMenu onDisconnect={() => setDisconnectTarget(shop)} onHistory={() => navigate('/settings/activity')} />
+                  <ShopMenu onDisconnect={() => setDisconnectTarget(shop)} onHistory={() => navigate('/settings/activity')} onSync={() => void sync(shop)} />
                 </div>
               </motion.li>
             );
@@ -295,6 +322,14 @@ export const StoresScreen: React.FC = () => {
         </p>
       )}
 
+      <ReportImportDialog
+        open={importShop !== null}
+        shops={importShop ? [importShop] : []}
+        types={SHOP_IMPORT}
+        initialShopId={importShop?.id ?? null}
+        onClose={() => setImportShop(null)}
+        onImported={() => void refreshShops()}
+      />
       <ConnectShopModal
         open={connectOpen}
         onClose={() => setConnectOpen(false)}

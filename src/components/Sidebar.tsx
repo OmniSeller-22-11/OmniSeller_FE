@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Logo } from './brand/Logo';
-import { NAV_GROUPS, type NavItem } from './layout/navigation';
+import { ADMIN_GROUP, NAV_GROUPS, type NavItem } from './layout/navigation';
 
 interface SidebarProps {
   currentRoute: string;
@@ -13,6 +13,7 @@ interface SidebarProps {
   aiUsed: number | null;
   aiQuota: number | null;
   reminderCount: number;
+  showAdmin?: boolean;
 }
 
 const FILLED = { fontVariationSettings: "'FILL' 1, 'wght' 450, 'GRAD' 0, 'opsz' 24" };
@@ -27,6 +28,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   aiUsed,
   aiQuota,
   reminderCount,
+  showAdmin = false,
 }) => {
   const reduceMotion = useReducedMotion();
   const settingsActive = currentRoute.startsWith('settings-');
@@ -112,7 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       <nav className="relative flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 pt-5 pb-4">
-        {NAV_GROUPS.map((group) => (
+        {(showAdmin ? [...NAV_GROUPS, ADMIN_GROUP] : NAV_GROUPS).map((group) => (
           <div key={group.label} className="mb-5 last:mb-0">
             <p className="px-3 mb-1.5 text-[12px] font-medium text-brand-muted-on-ink">{group.label}</p>
             <ul className="flex flex-col gap-0.5">{group.items.map(renderItem)}</ul>

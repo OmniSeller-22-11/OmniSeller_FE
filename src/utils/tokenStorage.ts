@@ -10,7 +10,7 @@ export function getUser() {
   return raw ? JSON.parse(raw) : null;
 }
 
-export function setWorkspace(workspace: { id: string; name: string; planCode: string; planName: string }) {
+export function setWorkspace(workspace: { id: string; name: string; planCode: string; planName: string; role?: string; onboardingStep?: string }) {
   localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspace));
 }
 

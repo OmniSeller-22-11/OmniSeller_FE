@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Logo } from '../brand/Logo';
 
 interface OnboardingShellProps {
-  step: 2 | 3;
+  step: 2 | 3 | 4;
   title: string;
   description: string;
   children: React.ReactNode;
@@ -13,6 +13,7 @@ const STEPS = [
   { index: 1, label: 'Tạo tài khoản' },
   { index: 2, label: 'Chọn gói' },
   { index: 3, label: 'Kết nối gian hàng' },
+  { index: 4, label: 'Sức khoẻ lãi' },
 ];
 
 export const OnboardingShell: React.FC<OnboardingShellProps> = ({ step, title, description, children }) => {

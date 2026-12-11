@@ -1,0 +1,1 @@
+export const RADAR_REFRESH_DELAY_MS = 20_000;

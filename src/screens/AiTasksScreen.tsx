@@ -5,7 +5,7 @@ import type { AiInteractionResponse, AiReminderResponse } from '../api/aiApi';
 import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
 import { useAiCopilot } from '../hooks/useAiCopilot';
 import { useReminderActions } from '../hooks/useReminderActions';
-import { PageContainer, PageHeader, SectionCard, Skeleton } from '../components/ui';
+import { Button, PageContainer, PageHeader, SectionCard, Skeleton } from '../components/ui';
 import { ReminderList } from '../components/ai/ReminderList';
 import { VERDICT } from '../components/ai/aiVerdict';
 import { useToast } from '../components/ui/Toast';
@@ -29,8 +29,8 @@ export const AiTasksScreen: React.FC = () => {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const { toast } = useToast();
-  const { openReminders, loaded, subscription, refreshSubscription } = useWorkspaceSignals();
-  const { dismissingId, dismiss, act } = useReminderActions();
+  const { openReminders, loaded, aiUsage, refreshSubscription } = useWorkspaceSignals();
+  const { dismissingId, openingId, dismiss, snooze, act, rescan, scanning } = useReminderActions();
   const { ask, recordAction } = useAiCopilot();
   const [filter, setFilter] = useState<SeverityFilter>('all');
   const [question, setQuestion] = useState('');
@@ -48,8 +48,8 @@ export const AiTasksScreen: React.FC = () => {
     [openReminders],
   );
   const visible = filter === 'all' ? openReminders : openReminders.filter((r) => r.severity === filter);
-  const quota = subscription?.aiQuotaMonthly ?? 0;
-  const remaining = subscription ? Math.max(0, quota - subscription.aiUsedCount) : null;
+  const quota = aiUsage?.quota ?? 0;
+  const remaining = aiUsage ? Math.max(0, quota - aiUsage.used) : null;
 
   const submit = async (preset?: string) => {
     const text = (preset ?? question).trim();
@@ -58,13 +58,13 @@ export const AiTasksScreen: React.FC = () => {
     setAsking(true);
     setFailure(null);
     setAnswer(null);
-    const outcome = await ask({ selectedText: '', userQuestion: text });
+    const outcome = await ask({ selectedText: text, userQuestion: text, template: 'general_qa', screen: 'ai_tasks' });
     setAsking(false);
     if (outcome.ok) {
       setAnswer(outcome.interaction);
       void refreshSubscription();
     } else {
-      setFailure(outcome.reason);
+      setFailure(outcome.reason === 'quota' ? 'quota' : 'failed');
     }
   };
 
@@ -109,7 +109,12 @@ export const AiTasksScreen: React.FC = () => {
         <SectionCard
           className="xl:col-span-7"
           title="Việc cần xử lý"
-          description={openReminders.length > 0 ? 'Làm từ trên xuống, việc gấp nằm đầu danh sách.' : undefined}
+          description={openReminders.length > 0 ? 'Xếp theo số tiền đang mất mỗi tuần, việc mất nhiều nhất ở trên cùng.' : undefined}
+          action={
+            <Button variant="ghost" size="sm" isLoading={scanning} onClick={() => void rescan()}>
+              Quét lại
+            </Button>
+          }
         >
           {openReminders.length > 0 && (
             <div role="tablist" aria-label="Lọc theo mức độ" className="flex gap-1.5 overflow-x-auto no-scrollbar mb-2">
@@ -146,13 +151,13 @@ export const AiTasksScreen: React.FC = () => {
               </span>
               <p className="mt-4 font-display text-[18px] font-bold text-brand-ink">Không còn việc nào cần xử lý</p>
               <p className="mt-1 max-w-[380px] text-[14px] text-brand-muted">
-                AI kiểm tra lại tồn kho, quảng cáo và nội dung sau mỗi lần đồng bộ. Việc mới sẽ hiện ở đây và trên chuông thông báo.
+                Radar kiểm tra quảng cáo, tồn kho, giá, khuyến mãi, nội dung và kết nối mỗi 30 phút. Việc mới sẽ hiện ở đây và trên chuông thông báo.
               </p>
             </div>
           ) : visible.length === 0 ? (
             <p className="py-8 text-center text-[14px] text-brand-muted">Không có việc nào ở mức này.</p>
           ) : (
-            <ReminderList reminders={visible} dismissingId={dismissingId} onAction={act} onDismiss={dismiss} />
+            <ReminderList reminders={visible} dismissingId={dismissingId} openingId={openingId} onAction={act} onDismiss={dismiss} onSnooze={snooze} />
           )}
         </SectionCard>
 

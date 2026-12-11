@@ -54,7 +54,7 @@ export const OverviewScreen: React.FC = () => {
   const reduceMotion = useReducedMotion();
   const { workspace, user } = useAuth();
   const { shops, openReminders, subscription, loaded: signalsLoaded } = useWorkspaceSignals();
-  const { dismissingId, dismiss, act } = useReminderActions();
+  const { dismissingId, openingId, dismiss, snooze, act } = useReminderActions();
   const [summary, setSummary] = useState<ReportSummaryDto | null>(null);
   const [daily, setDaily] = useState<DailyBreakdownDto[]>([]);
   const [productCount, setProductCount] = useState<number | null>(null);
@@ -115,7 +115,7 @@ export const OverviewScreen: React.FC = () => {
 
   const setupSteps = [
     { label: 'Kết nối gian hàng đầu tiên', hint: 'Shopee, TikTok Shop hoặc website', done: shops.length > 0, cta: 'Kết nối', path: '/stores' },
-    { label: 'Đưa sản phẩm về một nơi', hint: 'Đồng bộ hoặc thêm thủ công', done: (productCount ?? 0) > 0, cta: 'Thêm sản phẩm', path: '/products' },
+    { label: 'Đưa sản phẩm về một nơi', hint: 'Nhập file từ Seller Center hoặc thêm tay', done: (productCount ?? 0) > 0, cta: 'Thêm sản phẩm', path: '/products' },
     { label: 'Thử Trợ lý AI một lần', hint: 'Viết lại mô tả, kiểm tra từ khóa', done: aiUsed > 0, cta: 'Mở Trợ lý AI', path: '/ai-tasks' },
   ];
   const setupDone = setupSteps.filter((step) => step.done).length;
@@ -127,14 +127,14 @@ export const OverviewScreen: React.FC = () => {
     ? 'Chưa kết nối gian hàng nào'
     : attentionShops > 0
       ? `${connectedShops}/${shops.length} gian hàng hoạt động, ${attentionShops} cần bạn xử lý`
-      : `${connectedShops} gian hàng đang đồng bộ`;
+      : `${connectedShops} gian hàng đã kết nối`;
 
   const recent7 = daily.slice(-7);
   const kpis = [
     {
-      label: 'Lợi nhuận 7 ngày',
+      label: 'Lãi sau phí 7 ngày',
       value: formatVndCompact(sum(recent7, 'netProfit')),
-      full: formatVnd(sum(recent7, 'netProfit')),
+      full: `${formatVnd(sum(recent7, 'netProfit'))}, đã trừ giá vốn và phí sàn, chưa trừ quảng cáo`,
       trend: trends.profit,
       spark: daily.map((d) => d.netProfit),
       color: 'var(--color-success)',
@@ -153,8 +153,8 @@ export const OverviewScreen: React.FC = () => {
     },
     {
       label: 'ROAS trung bình',
-      value: summary && summary.avgRoas > 0 ? `${summary.avgRoas.toFixed(2).replace('.', ',')}x` : '—',
-      full: 'Doanh thu trên mỗi đồng quảng cáo',
+      value: summary?.avgRoas ? `${summary.avgRoas.toFixed(2).replace('.', ',')}x` : '—',
+      full: summary?.avgRoas ? 'Doanh thu trên mỗi đồng quảng cáo, 30 ngày gần nhất' : 'Chưa có số liệu quảng cáo 30 ngày gần nhất',
       trend: null,
       spark: [],
       color: '#A3201B',
@@ -292,7 +292,7 @@ export const OverviewScreen: React.FC = () => {
                 <p className="mt-1 max-w-[380px] text-[14px] text-brand-paper/65">
                   {shops.length === 0
                     ? 'Kết nối gian hàng để doanh thu và lợi nhuận từng ngày hiện ở đây.'
-                    : 'Khi gian hàng có đơn mới, biểu đồ sẽ tự cập nhật sau mỗi lần đồng bộ.'}
+                    : 'Nhập file đơn hàng xuất từ Seller Center ở trang Gian hàng, biểu đồ sẽ cập nhật ngay.'}
                 </p>
                 {shops.length === 0 && (
                   <button
@@ -344,8 +344,12 @@ export const OverviewScreen: React.FC = () => {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <SectionCard
           className="xl:col-span-7"
-          title="Việc cần xử lý"
-          description={openReminders.length > 0 ? `Trợ lý AI tìm thấy ${openReminders.length} việc nên làm hôm nay` : 'Trợ lý AI theo dõi tồn kho, quảng cáo và nội dung giúp bạn'}
+          title="Việc nên làm hôm nay"
+          description={
+            openReminders.length > 0
+              ? `${openReminders.length} việc, xếp theo số tiền đang mất mỗi tuần`
+              : 'Radar canh quảng cáo, tồn kho, giá, khuyến mãi, nội dung và kết nối gian hàng'
+          }
           action={
             <Button variant="ghost" size="sm" onClick={() => navigate('/ai-tasks')}>
               Xem tất cả
@@ -368,12 +372,12 @@ export const OverviewScreen: React.FC = () => {
                 <p className="text-[13px] text-brand-muted">
                   {shops.length === 0
                     ? 'Kết nối gian hàng để Trợ lý AI bắt đầu canh tồn kho, quảng cáo và nội dung.'
-                    : 'Chưa có tồn kho thấp, quảng cáo lỗ hay nội dung thiếu từ khóa.'}
+                    : 'Chưa thấy quảng cáo lỗ, hàng sắp hết, SKU bán dưới hoà vốn hay kết nối lỗi.'}
                 </p>
               </div>
             </div>
           ) : (
-            <ReminderList reminders={openReminders} limit={5} dismissingId={dismissingId} onAction={act} onDismiss={dismiss} />
+            <ReminderList reminders={openReminders} limit={5} dismissingId={dismissingId} openingId={openingId} onAction={act} onDismiss={dismiss} onSnooze={snooze} />
           )}
         </SectionCard>
 

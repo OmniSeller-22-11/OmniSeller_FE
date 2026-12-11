@@ -20,6 +20,9 @@ interface HeaderProps {
   userInitials: string;
   onNavigate: (path: string) => void;
   onLogout: () => void;
+  workspaces?: Array<{ id: string; name: string; planName: string | null }>;
+  currentWorkspaceId?: string;
+  onSwitchWorkspace?: (workspaceId: string) => void;
 }
 
 const SEVERITY_DOT: Record<AiReminderResponse['severity'], string> = {
@@ -48,6 +51,9 @@ export const Header: React.FC<HeaderProps> = ({
   userInitials,
   onNavigate,
   onLogout,
+  workspaces,
+  currentWorkspaceId,
+  onSwitchWorkspace,
 }) => {
   const [bellOpen, setBellOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
@@ -119,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="hidden sm:flex items-center gap-2 h-10 px-4 rounded-full bg-brand-ink text-brand-paper text-[14px] font-semibold hover:bg-[#2E2924] disabled:opacity-70 disabled:cursor-wait transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-paper focus-visible:ring-brand-ink"
         >
           <span className={`material-symbols-outlined text-[19px] ${syncing ? 'animate-spin' : ''}`}>sync</span>
-          {syncing ? 'Đang gửi yêu cầu' : 'Đồng bộ'}
+          {syncing ? 'Đang đồng bộ' : 'Đồng bộ'}
         </button>
         <button type="button" onClick={onQuickSync} disabled={syncing} aria-label="Đồng bộ gian hàng" title={syncHint} className={`${iconButton} sm:hidden`}>
           <span className={`material-symbols-outlined text-[22px] ${syncing ? 'animate-spin' : ''}`}>sync</span>
@@ -200,6 +206,9 @@ export const Header: React.FC<HeaderProps> = ({
           initials={userInitials}
           onNavigate={onNavigate}
           onLogout={onLogout}
+          workspaces={workspaces}
+          currentWorkspaceId={currentWorkspaceId}
+          onSwitchWorkspace={onSwitchWorkspace}
           placement="bottom"
           trigger={({ open, toggle }) => (
             <button

@@ -11,7 +11,7 @@ import { CONNECTION_TONE_CLASSES, channelMeta, connectionMeta } from '../config/
 
 export const OnboardingConnectScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { workspace } = useAuth();
+  const { workspace, advanceOnboarding } = useAuth();
   const { toast } = useToast();
   const [shops, setShops] = useState<ShopResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -109,10 +109,13 @@ export const OnboardingConnectScreen: React.FC = () => {
           {shops.length > 0 && (
             <button
               type="button"
-              onClick={() => navigate('/overview')}
+              onClick={async () => {
+                await advanceOnboarding('health');
+                navigate('/onboarding/health');
+              }}
               className="relative mt-6 w-full h-12 rounded-full bg-brand-paper text-brand-ink text-[15px] font-semibold hover:bg-white cursor-pointer flex items-center justify-center gap-2"
             >
-              Vào trang tổng quan
+              Xem báo cáo sức khoẻ lãi
               <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
             </button>
           )}

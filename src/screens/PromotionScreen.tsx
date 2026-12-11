@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { promotionApi, type PromotionDto } from '../api/promotionApi';
 import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
@@ -7,6 +7,7 @@ import { Button, EmptyState, PageContainer, PageHeader, Skeleton } from '../comp
 import { useToast } from '../components/ui/Toast';
 import { ChannelMark } from '../components/shared/ChannelMark';
 import { PromotionFormModal } from '../components/promotions/PromotionFormModal';
+import { PromotionDetail } from '../components/promotions/PromotionDetail';
 import { formatVnd } from '../utils/format';
 
 type Tab = 'active' | 'draft' | 'ended';
@@ -58,6 +59,14 @@ export const PromotionScreen: React.FC = () => {
   const [tab, setTab] = useState<Tab>('active');
   const [formOpen, setFormOpen] = useState(false);
   const [now] = useState(() => Date.now());
+  const [searchParams] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(() => searchParams.get('promotion'));
+
+  useEffect(() => {
+    const target = searchParams.get('promotion');
+    if (loading || !target) return;
+    document.getElementById(`promotion-${target}`)?.scrollIntoView({ block: 'start' });
+  }, [loading, searchParams]);
 
   const load = useCallback(() => {
     if (!workspace) return;
@@ -164,8 +173,10 @@ export const PromotionScreen: React.FC = () => {
                 const type = TYPE[promotion.promoType] ?? { label: promotion.promoType, icon: 'sell' };
                 const status = STATUS[(promotion.status as Tab) ?? 'draft'] ?? STATUS.draft;
                 const left = timeLeft(promotion, now);
+                const open = openId === promotion.id;
+                const losing = (promotion.lossSkuCount ?? 0) > 0;
                 return (
-                  <li key={promotion.id} className="rounded-[22px] bg-white border border-brand-line p-5 shadow-[0_16px_36px_-30px_rgba(20,20,20,0.4)] flex flex-col">
+                  <li key={promotion.id} id={`promotion-${promotion.id}`} className={`scroll-mt-24 rounded-[22px] bg-white border p-5 shadow-[0_16px_36px_-30px_rgba(20,20,20,0.4)] flex flex-col ${losing ? 'border-brand-accent/40' : 'border-brand-line'}`}>
                     <div className="flex items-start gap-3.5">
                       <span className="w-11 h-11 shrink-0 rounded-[13px] bg-brand-ink text-brand-kraft flex items-center justify-center">
                         <span className="material-symbols-outlined text-[22px]">{type.icon}</span>
@@ -188,6 +199,11 @@ export const PromotionScreen: React.FC = () => {
                         </div>
                       )}
                     </div>
+                    {(losing || (promotion.lowSkuCount ?? 0) > 0) && (
+                      <p className={`mt-3 rounded-[12px] px-3 py-2 text-[13px] font-semibold ${losing ? 'bg-error-container text-on-error-container' : 'bg-warning-container text-warning'}`}>
+                        {losing ? `${promotion.lossSkuCount} SKU lỗ sau khuyến mãi` : `${promotion.lowSkuCount} SKU lãi dưới biên mục tiêu`}
+                      </p>
+                    )}
                     <div className="mt-4 flex flex-wrap gap-1.5">
                       {promotion.appliedShopIds.length === 0 && <span className="text-[13px] text-brand-muted">Chưa gắn gian hàng</span>}
                       {promotion.appliedShopIds.map((shopId) => {
@@ -200,6 +216,14 @@ export const PromotionScreen: React.FC = () => {
                         );
                       })}
                     </div>
+                    {promotion.appliedShopIds.length > 0 && (
+                      <div className="mt-3">
+                        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpenId(open ? null : promotion.id)}>
+                          {open ? 'Thu gọn' : 'Xem lãi từng SKU'}
+                        </Button>
+                      </div>
+                    )}
+                    {open && <PromotionDetail promotion={promotion} label={`${type.label} ${headline(promotion)}`} />}
                   </li>
                 );
               })}
