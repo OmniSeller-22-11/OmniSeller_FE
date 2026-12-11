@@ -140,6 +140,7 @@ const DashboardShell: React.FC = () => {
         aiUsed={aiUsage ? aiUsage.used : null}
         aiQuota={aiUsage ? aiUsage.quota : null}
         reminderCount={openReminders.length}
+        showAdmin={user?.platformAdmin === true}
       />
 
       <div className={`lg:pl-[264px] transition-[padding] duration-200 ${assistant.open ? 'xl:pr-[420px]' : ''}`}>

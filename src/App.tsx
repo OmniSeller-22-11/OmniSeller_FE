@@ -10,6 +10,7 @@ import { LandingScreen } from './screens/LandingScreen';
 import { OnboardingPlanScreen } from './screens/OnboardingPlanScreen';
 import { OnboardingConnectScreen } from './screens/OnboardingConnectScreen';
 import { HealthReportScreen } from './screens/HealthReportScreen';
+import { AdminAiCostsScreen } from './screens/AdminAiCostsScreen';
 import { SettingsPlansScreen } from './screens/SettingsPlansScreen';
 import { SettingsStaffScreen } from './screens/SettingsStaffScreen';
 import { SettingsActivityScreen } from './screens/SettingsActivityScreen';
@@ -62,6 +63,7 @@ export default function App() {
                 <Route path="/settings/plans" element={<SettingsPlansScreen />} />
                 <Route path="/settings/staff" element={<SettingsStaffScreen />} />
                 <Route path="/settings/activity" element={<SettingsActivityScreen />} />
+                <Route path="/admin/ai-costs" element={<AdminAiCostsScreen />} />
               </Route>
             </Route>
 
