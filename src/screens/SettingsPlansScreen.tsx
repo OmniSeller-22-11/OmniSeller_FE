@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
-import { billingApi, type PaymentOrderResponse, type PlanQuote, type PlanResponse, type SubscriptionResponse } from '../api/billingApi';
+import { billingApi, type BillingCycle, type PaymentOrderResponse, type PlanQuote, type PlanResponse, type SubscriptionResponse } from '../api/billingApi';
 import { workspaceApi } from '../api/workspaceApi';
 import { useAuth } from '../hooks/useAuth';
 import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
@@ -84,6 +84,7 @@ export const SettingsPlansScreen: React.FC = () => {
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentNotice | null>(null);
   const [keeping, setKeeping] = useState(false);
+  const [cycle, setCycle] = useState<BillingCycle>('monthly');
 
   useEffect(() => {
     if (!workspace) return;
@@ -104,16 +105,20 @@ export const SettingsPlansScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (subscription?.billingCycle === 'yearly') setCycle('yearly');
+  }, [subscription?.billingCycle]);
+
+  useEffect(() => {
     if (!workspace || !target) return;
     let active = true;
     billingApi
-      .quote(workspace.id, target.id)
+      .quote(workspace.id, target.id, cycle)
       .then((res) => active && setQuote(res.data.data))
       .catch((error: unknown) => active && setQuoteError(errorMessage(error, 'Chưa tính được số tiền. Thử lại sau ít phút.')));
     return () => {
       active = false;
     };
-  }, [workspace, target]);
+  }, [workspace, target, cycle]);
 
   const clearParams = useCallback(
     (...keys: string[]) => {
@@ -188,7 +193,7 @@ export const SettingsPlansScreen: React.FC = () => {
   const confirm = async () => {
     if (!workspace || !target) return;
     try {
-      const result = (await billingApi.checkout(workspace.id, target.id)).data.data;
+      const result = (await billingApi.checkout(workspace.id, target.id, cycle)).data.data;
       if (result.checkoutUrl) {
         window.location.assign(result.checkoutUrl);
         return;
@@ -224,7 +229,8 @@ export const SettingsPlansScreen: React.FC = () => {
     if (!subscription) return plan.name;
     if (isCurrent) {
       if (subscription.status === 'trialing') return `Thanh toán gói ${plan.name}`;
-      if (subscription.status === 'active') return 'Gia hạn thêm 1 tháng';
+      if (subscription.status === 'active' && subscription.billingCycle !== cycle) return cycle === 'yearly' ? 'Chuyển sang trả theo năm' : 'Chuyển sang trả theo tháng';
+      if (subscription.status === 'active') return cycle === 'yearly' ? 'Gia hạn thêm 1 năm' : 'Gia hạn thêm 1 tháng';
       return `Gia hạn gói ${plan.name}`;
     }
     if (subscription.status === 'trialing' || subscription.status === 'past_due' || subscription.priceMonthly <= 0) return `Thanh toán gói ${plan.name}`;
@@ -232,6 +238,8 @@ export const SettingsPlansScreen: React.FC = () => {
   };
 
   const status = subscription ? statusLine(subscription) : null;
+  const paidPlan = plans.find((plan) => plan.priceMonthly > 0);
+  const yearlyMonthsSaved = paidPlan && paidPlan.priceYearly > 0 ? Math.round(12 - paidPlan.priceYearly / paidPlan.priceMonthly) : 0;
   const dialogTitle = !target ? '' : quote?.kind === 'pay' ? `Thanh toán gói ${target.name}` : quote?.kind === 'schedule' ? `Chuyển về gói ${target.name}?` : `Chuyển sang gói ${target.name}?`;
   const confirmLabel = quote?.kind === 'pay' ? `Thanh toán ${formatVnd(quote.amount)}` : quote?.kind === 'schedule' ? 'Hẹn chuyển gói' : 'Chuyển gói';
 
@@ -298,8 +306,25 @@ export const SettingsPlansScreen: React.FC = () => {
           <section aria-labelledby="plans-title">
             <h2 id="plans-title" className="font-display text-[20px] font-bold tracking-[-0.02em] text-brand-ink">So sánh các gói</h2>
             <p className="mt-1 text-[14px] text-brand-muted">Nâng gói có hiệu lực ngay sau khi thanh toán, phần chưa dùng của gói cũ được trừ vào số tiền. Hạ gói có hiệu lực khi hết kỳ.</p>
+            {yearlyMonthsSaved > 0 && (
+              <div role="radiogroup" aria-label="Chu kỳ thanh toán" className="mt-4 inline-flex rounded-full bg-white border border-brand-line p-1">
+                {(['monthly', 'yearly'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={cycle === value}
+                    onClick={() => setCycle(value)}
+                    className={`h-9 px-4 rounded-full text-[13px] font-semibold cursor-pointer ${cycle === value ? 'bg-brand-ink text-brand-paper' : 'text-brand-ink hover:bg-brand-sand'}`}
+                  >
+                    {value === 'monthly' ? 'Trả theo tháng' : `Trả theo năm, tặng ${yearlyMonthsSaved} tháng`}
+                  </button>
+                ))}
+              </div>
+            )}
             <PlanGrid
               className="mt-4"
+              cycle={cycle}
               plans={plans}
               currentCode={subscription.planCode}
               renderAction={(plan, isCurrent, upgrade) =>

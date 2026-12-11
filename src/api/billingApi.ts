@@ -11,7 +11,10 @@ export interface PlanResponse {
   aiQuotaMonthly: number;
   syncIntervalMin: number;
   featureFlags: string[];
+  priceYearly: number;
 }
+
+export type BillingCycle = 'monthly' | 'yearly';
 
 export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'expired' | 'cancelled';
 
@@ -89,10 +92,10 @@ export const billingApi = {
   changeTrialPlan: (workspaceId: string, planId: number) =>
     api.put<ApiResponse<SubscriptionResponse>>(`/workspaces/${workspaceId}/subscription/change-plan`, { planId }),
 
-  quote: (workspaceId: string, planId: number, billingCycle = 'monthly') =>
+  quote: (workspaceId: string, planId: number, billingCycle: BillingCycle = 'monthly') =>
     api.get<ApiResponse<PlanQuote>>(`/workspaces/${workspaceId}/billing/quote`, { params: { planId, billingCycle } }),
 
-  checkout: (workspaceId: string, planId: number, billingCycle = 'monthly') =>
+  checkout: (workspaceId: string, planId: number, billingCycle: BillingCycle = 'monthly') =>
     api.post<ApiResponse<CheckoutResponse>>(`/workspaces/${workspaceId}/billing/checkout`, { planId, billingCycle }),
 
   cancelPendingChange: (workspaceId: string) =>

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { PlanResponse } from '../../api/billingApi';
+import type { BillingCycle, PlanResponse } from '../../api/billingApi';
 import { formatCount, formatVnd } from '../../utils/format';
 
 export const PLAN_ORDER = ['standard', 'premium', 'highclass'];
@@ -24,10 +24,15 @@ interface PlanGridProps {
   currentCode?: string | null;
   highlightCode?: string;
   className?: string;
+  cycle?: BillingCycle;
   renderAction: (plan: PlanResponse, isCurrent: boolean, upgrade: boolean) => React.ReactNode;
 }
 
-export const PlanGrid: React.FC<PlanGridProps> = ({ plans, currentCode, highlightCode, className = '', renderAction }) => {
+export function yearlySavings(plan: PlanResponse): number {
+  return Math.max(0, plan.priceMonthly * 12 - plan.priceYearly);
+}
+
+export const PlanGrid: React.FC<PlanGridProps> = ({ plans, currentCode, highlightCode, className = '', cycle = 'monthly', renderAction }) => {
   const currentIndex = currentCode ? PLAN_ORDER.indexOf(currentCode) : -1;
   const ordered = plans.filter((plan) => PLAN_ORDER.includes(plan.code)).sort((a, b) => PLAN_ORDER.indexOf(a.code) - PLAN_ORDER.indexOf(b.code));
   return (
@@ -48,9 +53,17 @@ export const PlanGrid: React.FC<PlanGridProps> = ({ plans, currentCode, highligh
             <h3 className="font-display text-[22px] font-bold tracking-[-0.02em] text-brand-ink">{plan.name}</h3>
             <p className="mt-1 text-[14px] text-brand-muted min-h-[42px]">{TAGLINE[plan.code] ?? ''}</p>
             <p className="mt-4 flex items-baseline gap-1">
-              <span className="font-display text-[32px] font-extrabold tracking-[-0.035em] text-brand-ink tabular-nums">{formatVnd(plan.priceMonthly)}</span>
-              <span className="text-[14px] text-brand-muted">/tháng</span>
+              <span className="font-display text-[32px] font-extrabold tracking-[-0.035em] text-brand-ink tabular-nums">
+                {formatVnd(cycle === 'yearly' ? plan.priceYearly : plan.priceMonthly)}
+              </span>
+              <span className="text-[14px] text-brand-muted">{cycle === 'yearly' ? '/năm' : '/tháng'}</span>
             </p>
+            {cycle === 'yearly' && plan.priceMonthly > 0 && (
+              <div className="mt-1 text-[13px] leading-[19px]">
+                <p className="text-brand-muted">Tương đương {formatVnd(Math.round(plan.priceYearly / 12))}/tháng</p>
+                {yearlySavings(plan) > 0 && <p className="font-semibold text-success">Tiết kiệm {formatVnd(yearlySavings(plan))} so với trả tháng</p>}
+              </div>
+            )}
             <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-[16px] bg-brand-paper px-4 py-3.5 text-[13px]">
               <div>
                 <dt className="text-brand-muted">Gian hàng</dt>
