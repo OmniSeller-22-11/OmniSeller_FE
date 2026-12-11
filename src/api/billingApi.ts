@@ -70,12 +70,21 @@ export interface PaymentOrderResponse {
   paidAt: string | null;
 }
 
+export interface AiUsageResponse {
+  used: number;
+  quota: number;
+  resetDate: string | null;
+}
+
 export const billingApi = {
   getAllPlans: () =>
     api.get<ApiResponse<PlanResponse[]>>('/plans'),
 
   getSubscription: (workspaceId: string) =>
     api.get<ApiResponse<SubscriptionResponse>>(`/workspaces/${workspaceId}/subscription`),
+
+  getAiUsage: (workspaceId: string) =>
+    api.get<ApiResponse<AiUsageResponse>>(`/workspaces/${workspaceId}/usage/ai`),
 
   changeTrialPlan: (workspaceId: string, planId: number) =>
     api.put<ApiResponse<SubscriptionResponse>>(`/workspaces/${workspaceId}/subscription/change-plan`, { planId }),

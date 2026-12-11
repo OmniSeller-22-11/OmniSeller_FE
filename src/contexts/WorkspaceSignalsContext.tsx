@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useAuth } from '../hooks/useAuth';
 import { shopApi, type ShopResponseDto, type SyncJobDto } from '../api/shopApi';
 import { aiApi, type AiReminderResponse } from '../api/aiApi';
-import { billingApi, type SubscriptionResponse } from '../api/billingApi';
+import { billingApi, type AiUsageResponse, type SubscriptionResponse } from '../api/billingApi';
 import { needsReconnect } from '../config/channels';
 
 export interface QuickSyncResult {
@@ -25,6 +25,7 @@ interface WorkspaceSignalsValue {
   shops: ShopResponseDto[];
   openReminders: AiReminderResponse[];
   subscription: SubscriptionResponse | null;
+  aiUsage: AiUsageResponse | null;
   loaded: boolean;
   syncing: boolean;
   lastSyncRequestedAt: Date | null;
@@ -42,6 +43,7 @@ export const WorkspaceSignalsProvider: React.FC<{ children: React.ReactNode }> =
   const [shops, setShops] = useState<ShopResponseDto[]>([]);
   const [openReminders, setOpenReminders] = useState<AiReminderResponse[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null);
+  const [aiUsage, setAiUsage] = useState<AiUsageResponse | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [lastSyncRequestedAt, setLastSyncRequestedAt] = useState<Date | null>(null);
@@ -70,9 +72,18 @@ export const WorkspaceSignalsProvider: React.FC<{ children: React.ReactNode }> =
     if (!workspaceId) return;
     try {
       const res = await billingApi.getSubscription(workspaceId);
-      setSubscription(res.data.data ?? null);
-    } catch {
+      const current = res.data.data ?? null;
+      setSubscription(current);
+      setAiUsage(current ? { used: current.aiUsedCount, quota: current.aiQuotaMonthly, resetDate: current.aiQuotaResetDate } : null);
       return;
+    } catch {
+      setSubscription(null);
+    }
+    try {
+      const res = await billingApi.getAiUsage(workspaceId);
+      setAiUsage(res.data.data ?? null);
+    } catch {
+      setAiUsage(null);
     }
   }, [workspaceId]);
 
@@ -134,6 +145,7 @@ export const WorkspaceSignalsProvider: React.FC<{ children: React.ReactNode }> =
       shops,
       openReminders,
       subscription,
+      aiUsage,
       loaded,
       syncing,
       lastSyncRequestedAt,
@@ -142,7 +154,7 @@ export const WorkspaceSignalsProvider: React.FC<{ children: React.ReactNode }> =
       refreshSubscription,
       quickSync,
     }),
-    [shops, openReminders, subscription, loaded, syncing, lastSyncRequestedAt, refreshShops, refreshReminders, refreshSubscription, quickSync],
+    [shops, openReminders, subscription, aiUsage, loaded, syncing, lastSyncRequestedAt, refreshShops, refreshReminders, refreshSubscription, quickSync],
   );
 
   return <WorkspaceSignalsContext.Provider value={value}>{children}</WorkspaceSignalsContext.Provider>;
@@ -152,6 +164,7 @@ const FALLBACK: WorkspaceSignalsValue = {
   shops: [],
   openReminders: [],
   subscription: null,
+  aiUsage: null,
   loaded: false,
   syncing: false,
   lastSyncRequestedAt: null,

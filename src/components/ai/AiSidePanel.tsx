@@ -26,15 +26,15 @@ export const AiSidePanel: React.FC = () => {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const { toast } = useToast();
-  const { shops, subscription } = useWorkspaceSignals();
+  const { shops, aiUsage } = useWorkspaceSignals();
   const assistant = useAiAssistant();
   const [question, setQuestion] = useState('');
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  const quota = subscription?.aiQuotaMonthly ?? 0;
-  const remaining = subscription ? Math.max(0, quota - subscription.aiUsedCount) : null;
+  const quota = aiUsage?.quota ?? 0;
+  const remaining = aiUsage ? Math.max(0, quota - aiUsage.used) : null;
   const quotaExceeded = remaining !== null && remaining <= 0;
   const quotaLow = remaining !== null && quota > 0 && remaining / quota <= 0.2 && !quotaExceeded;
   const lastTurn = assistant.turns[assistant.turns.length - 1];
@@ -217,7 +217,7 @@ export const AiSidePanel: React.FC = () => {
         {quotaExceeded ? (
           <div className="rounded-[14px] bg-brand-paper p-3.5">
             <p className="text-[13px] text-brand-ink">
-              Đã dùng hết {quota} lượt AI tháng này{subscription?.aiQuotaResetDate ? `, lượt mới có từ ngày ${new Date(subscription.aiQuotaResetDate).toLocaleDateString('vi-VN')}` : ''}.
+              Đã dùng hết {quota} lượt AI tháng này{aiUsage?.resetDate ? `, lượt mới có từ ngày ${new Date(aiUsage.resetDate).toLocaleDateString('vi-VN')}` : ''}.
             </p>
             <button type="button" onClick={() => navigate('/settings/plans')} className="mt-2 h-9 px-4 rounded-full bg-brand-ink text-brand-paper text-[13px] font-semibold cursor-pointer">
               Nâng gói

@@ -25,7 +25,7 @@ const DashboardShell: React.FC = () => {
   const { user, workspace, logout, switchWorkspace } = useAuth();
   const workspaces = useWorkspaces();
   const { toast } = useToast();
-  const { shops, openReminders, subscription, syncing, lastSyncRequestedAt, quickSync } = useWorkspaceSignals();
+  const { shops, openReminders, subscription, aiUsage, syncing, lastSyncRequestedAt, quickSync } = useWorkspaceSignals();
   const assistant = useAiAssistant();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -137,8 +137,8 @@ const DashboardShell: React.FC = () => {
         onClose={() => setSidebarOpen(false)}
         workspaceName={workspace?.name ?? ''}
         planName={subscription?.planName ?? workspace?.planName ?? ''}
-        aiUsed={subscription ? subscription.aiUsedCount : null}
-        aiQuota={subscription ? subscription.aiQuotaMonthly : null}
+        aiUsed={aiUsage ? aiUsage.used : null}
+        aiQuota={aiUsage ? aiUsage.quota : null}
         reminderCount={openReminders.length}
       />
 

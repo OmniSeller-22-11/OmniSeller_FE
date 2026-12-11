@@ -29,7 +29,7 @@ export const AiTasksScreen: React.FC = () => {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const { toast } = useToast();
-  const { openReminders, loaded, subscription, refreshSubscription } = useWorkspaceSignals();
+  const { openReminders, loaded, aiUsage, refreshSubscription } = useWorkspaceSignals();
   const { dismissingId, openingId, dismiss, snooze, act, rescan, scanning } = useReminderActions();
   const { ask, recordAction } = useAiCopilot();
   const [filter, setFilter] = useState<SeverityFilter>('all');
@@ -48,8 +48,8 @@ export const AiTasksScreen: React.FC = () => {
     [openReminders],
   );
   const visible = filter === 'all' ? openReminders : openReminders.filter((r) => r.severity === filter);
-  const quota = subscription?.aiQuotaMonthly ?? 0;
-  const remaining = subscription ? Math.max(0, quota - subscription.aiUsedCount) : null;
+  const quota = aiUsage?.quota ?? 0;
+  const remaining = aiUsage ? Math.max(0, quota - aiUsage.used) : null;
 
   const submit = async (preset?: string) => {
     const text = (preset ?? question).trim();
