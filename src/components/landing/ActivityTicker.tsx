@@ -64,7 +64,7 @@ export const ActivityTicker: React.FC = () => {
         { type: 'ai', title: 'Trợ lý AI tìm thấy 1 cụm từ dễ bị từ chối', meta: 'Mô tả trên TikTok Shop' },
         { type: 'price', title: 'Máy xay mini đang lãi 9% mỗi đơn', meta: 'Giá gợi ý 517.000₫ để lãi 20%' },
         { type: 'ads', title: 'Quảng cáo TikTok Shop đạt ROAS 6,84', meta: 'Chiến dịch Set hộp quà Tết' },
-        { type: 'sync', title: 'Đã đồng bộ 128 sản phẩm từ Website', meta: 'Tồn kho cập nhật cho cả ba kênh' },
+        { type: 'sync', title: 'Đã nhập 128 sản phẩm từ file Seller Center', meta: 'Giá vốn và tồn kho về một chỗ' },
         { type: 'order', title: 'Đơn mới 650.000₫ từ Website', meta: 'Set hộp quà Tết' },
       ],
     }
