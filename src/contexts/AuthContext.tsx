@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect, useCallback, useRef } from 'react';
 import { authApi, AuthResponseData } from '../api/authApi';
+import { workspaceApi } from '../api/workspaceApi';
 import { setUser, setWorkspace, clearStorage } from '../utils/tokenStorage';
 import { setTokenAccessors } from '../api/axiosInstance';
 
@@ -11,15 +12,18 @@ interface AuthUser {
   platformAdmin?: boolean;
 }
 
-interface AuthWorkspace {
+export interface AuthWorkspace {
   id: string;
   name: string;
   planCode: string;
   planName: string;
+  role?: string;
+  onboardingStep?: string;
 }
 
 export interface GoogleLoginResult {
   isNewUser: boolean;
+  workspace: AuthWorkspace;
 }
 
 interface AuthContextType {
@@ -27,11 +31,12 @@ interface AuthContextType {
   workspace: AuthWorkspace | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  loginWithCredentials: (email: string, password: string) => Promise<void>;
+  loginWithCredentials: (email: string, password: string) => Promise<AuthWorkspace>;
   registerUser: (data: { email: string; password: string; name: string; workspaceName: string }) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<GoogleLoginResult>;
   acceptInvitation: (token: string, name?: string, password?: string) => Promise<void>;
   switchWorkspace: (workspaceId: string) => Promise<void>;
+  advanceOnboarding: (step: 'connect' | 'health' | 'done') => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -40,11 +45,12 @@ export const AuthContext = createContext<AuthContextType>({
   workspace: null,
   isAuthenticated: false,
   isLoading: true,
-  loginWithCredentials: async () => {},
+  loginWithCredentials: async () => ({ id: '', name: '', planCode: '', planName: '' }),
   registerUser: async () => {},
-  loginWithGoogle: async () => ({ isNewUser: false }),
+  loginWithGoogle: async () => ({ isNewUser: false, workspace: { id: '', name: '', planCode: '', planName: '' } }),
   acceptInvitation: async () => {},
   switchWorkspace: async () => {},
+  advanceOnboarding: async () => {},
   logout: async () => {},
 });
 
@@ -83,9 +89,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
   }, [handleAuthResponse]);
 
-  const loginWithCredentials = useCallback(async (email: string, password: string) => {
+  const loginWithCredentials = useCallback(async (email: string, password: string): Promise<AuthWorkspace> => {
     const { data } = await authApi.login(email, password);
     handleAuthResponse(data.data);
+    return data.data.workspace;
   }, [handleAuthResponse]);
 
   const registerUser = useCallback(async (registerData: { email: string; password: string; name: string; workspaceName: string }) => {
@@ -96,7 +103,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loginWithGoogle = useCallback(async (credential: string): Promise<GoogleLoginResult> => {
     const response = await authApi.google(credential);
     handleAuthResponse(response.data.data);
-    return { isNewUser: response.status === 201 };
+    return { isNewUser: response.status === 201, workspace: response.data.data.workspace };
   }, [handleAuthResponse]);
 
   const acceptInvitation = useCallback(async (token: string, name?: string, password?: string) => {
@@ -108,6 +115,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { data } = await authApi.switchWorkspace(workspaceId);
     handleAuthResponse(data.data);
   }, [handleAuthResponse]);
+
+  const advanceOnboarding = useCallback(async (step: 'connect' | 'health' | 'done') => {
+    if (!workspace || workspace.role !== 'owner') return;
+    try {
+      const { data } = await workspaceApi.advanceOnboarding(workspace.id, step);
+      const next = { ...workspace, onboardingStep: data.data };
+      setWorkspace(next);
+      setWorkspaceState(next);
+    } catch {
+      return;
+    }
+  }, [workspace]);
 
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => undefined);
@@ -129,6 +148,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loginWithGoogle,
         acceptInvitation,
         switchWorkspace,
+        advanceOnboarding,
         logout,
       }}
     >

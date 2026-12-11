@@ -22,7 +22,7 @@ const IMPORT_TYPES: ImportReportType[] = ['products', 'orders'];
 
 export const HealthReportScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { workspace } = useAuth();
+  const { workspace, advanceOnboarding } = useAuth();
   const { report, failed, reload } = useHealthReport();
   const plans = usePlans(Boolean(report?.sections.some((section) => section.locked)));
   const scanned = useRef(false);
@@ -135,7 +135,13 @@ export const HealthReportScreen: React.FC = () => {
             ))}
 
             <div className="flex flex-col items-center gap-2 pt-2">
-              <Button size="lg" onClick={() => navigate('/overview')}>
+              <Button
+                size="lg"
+                onClick={async () => {
+                  await advanceOnboarding('done');
+                  navigate('/overview');
+                }}
+              >
                 Vào trang tổng quan
               </Button>
               <p className="text-[13px] text-brand-muted">Các việc này cũng có trong thẻ "Việc nên làm hôm nay".</p>

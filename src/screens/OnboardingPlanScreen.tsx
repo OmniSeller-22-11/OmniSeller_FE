@@ -9,7 +9,7 @@ import { PlanGrid } from '../components/settings/PlanGrid';
 
 export const OnboardingPlanScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { workspace } = useAuth();
+  const { workspace, advanceOnboarding } = useAuth();
   const { toast } = useToast();
   const [plans, setPlans] = useState<PlanResponse[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null);
@@ -28,12 +28,14 @@ export const OnboardingPlanScreen: React.FC = () => {
   const choose = async (plan: PlanResponse) => {
     if (!workspace) return;
     if (plan.code === subscription?.planCode) {
+      await advanceOnboarding('connect');
       navigate('/onboarding/connect');
       return;
     }
     setChoosing(plan.code);
     try {
       await billingApi.changeTrialPlan(workspace.id, plan.id);
+      await advanceOnboarding('connect');
       navigate('/onboarding/connect');
     } catch {
       toast('error', `Chưa chọn được gói ${plan.name}. Đổi gói sau trong Cài đặt > Gói dịch vụ.`);

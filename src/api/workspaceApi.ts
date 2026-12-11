@@ -57,6 +57,9 @@ export interface UpdatePermissionRequest {
 }
 
 export const workspaceApi = {
+  advanceOnboarding: (workspaceId: string, step: 'connect' | 'health' | 'done') =>
+    api.patch<ApiResponse<string>>(`/workspaces/${workspaceId}/onboarding`, { step }),
+
   getMembers: (workspaceId: string) =>
     api.get<ApiResponse<MembershipResponseDto[]>>(`/workspaces/${workspaceId}/members`),
 

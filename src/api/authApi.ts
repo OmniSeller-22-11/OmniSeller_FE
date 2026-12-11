@@ -3,7 +3,7 @@ import api from './axiosInstance';
 export interface AuthResponseData {
   accessToken: string;
   user: { id: string; email: string; name: string; avatarInitials: string; platformAdmin?: boolean };
-  workspace: { id: string; name: string; planCode: string; planName: string };
+  workspace: { id: string; name: string; planCode: string; planName: string; role?: string; onboardingStep?: string };
 }
 
 export interface InvitationDto {
@@ -21,6 +21,8 @@ export interface WorkspaceSummaryDto {
   name: string;
   planCode: string | null;
   planName: string | null;
+  role?: string;
+  onboardingStep?: string;
 }
 
 export interface ApiResponse<T> {

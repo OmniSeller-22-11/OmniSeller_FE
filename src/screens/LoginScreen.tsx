@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { AuthDivider, AuthError, AuthField, AuthLayout, authInputClass, authItem, authPrimaryButtonClass } from '../components/auth/AuthLayout';
 import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
 import { authErrorMessage } from '../utils/authErrorMessage';
+import { onboardingResumePath } from '../utils/onboarding';
 import { EText } from '../components/site/Editable';
 
 export const LoginScreen: React.FC = () => {
@@ -27,8 +28,8 @@ export const LoginScreen: React.FC = () => {
     setServerError('');
     setIsSubmitting(true);
     try {
-      await auth.loginWithCredentials(email, password);
-      navigate(afterLogin);
+      const workspace = await auth.loginWithCredentials(email, password);
+      navigate(next && next.startsWith('/invite/') ? afterLogin : onboardingResumePath(workspace) ?? afterLogin);
     } catch (err) {
       setServerError(authErrorMessage(err, 'Đăng nhập thất bại. Kiểm tra lại email và mật khẩu.'));
     } finally {
@@ -40,14 +41,14 @@ export const LoginScreen: React.FC = () => {
     setServerError('');
     setIsSubmitting(true);
     try {
-      const { isNewUser } = await auth.loginWithGoogle(credential);
-      navigate(isNewUser ? '/onboarding/plan' : afterLogin);
+      const { isNewUser, workspace } = await auth.loginWithGoogle(credential);
+      navigate(isNewUser ? '/onboarding/plan' : next && next.startsWith('/invite/') ? afterLogin : onboardingResumePath(workspace) ?? afterLogin);
     } catch (err) {
       setServerError(authErrorMessage(err, 'Đăng nhập Google thất bại. Thử lại hoặc dùng email.'));
     } finally {
       setIsSubmitting(false);
     }
-  }, [auth, navigate, afterLogin]);
+  }, [auth, navigate, afterLogin, next]);
 
   return (
     <AuthLayout>
