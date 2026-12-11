@@ -5,6 +5,7 @@ import { useAuth } from './useAuth';
 import { useWorkspaceSignals } from '../contexts/WorkspaceSignalsContext';
 import { useToast } from '../components/ui/Toast';
 import { useAiAssistant } from '../contexts/AiAssistantContext';
+import { RADAR_REFRESH_DELAY_MS } from '../config/radar';
 
 const FALLBACK_PATH: Partial<Record<AiReminderResponse['reminderType'], string>> = {
   ads_below_breakeven: '/ads',
@@ -86,6 +87,7 @@ export function useReminderActions() {
     try {
       await aiApi.scanReminders(workspace.id);
       await refreshReminders();
+      window.setTimeout(() => void refreshReminders(), RADAR_REFRESH_DELAY_MS);
     } catch {
       toast('error', 'Chưa quét lại được. Thử lại sau ít phút.');
     } finally {

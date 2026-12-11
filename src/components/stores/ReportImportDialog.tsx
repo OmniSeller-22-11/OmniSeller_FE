@@ -2,6 +2,8 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Button, Modal } from '../ui';
 import type { ImportReportType, ShopResponseDto, SyncJobDto } from '../../api/shopApi';
 import { useReportImport } from '../../hooks/useReportImport';
+import { useWorkspaceSignals } from '../../contexts/WorkspaceSignalsContext';
+import { RADAR_REFRESH_DELAY_MS } from '../../config/radar';
 
 interface ReportImportDialogProps {
   open: boolean;
@@ -47,6 +49,8 @@ export const ReportImportDialog: React.FC<ReportImportDialogProps> = ({ open, sh
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
   const { job, uploading, error, start, reset, finished } = useReportImport(type);
+  const { refreshReminders } = useWorkspaceSignals();
+  const handledJob = useRef<number | null>(null);
 
   const wasOpen = useRef(false);
 
@@ -65,8 +69,11 @@ export const ReportImportDialog: React.FC<ReportImportDialogProps> = ({ open, sh
   }, [open, shops, shopId, initialShopId]);
 
   useEffect(() => {
-    if (finished && job && job.status === 'completed' && job.processedItems > 0) onImported(job, type);
-  }, [finished, job, type, onImported]);
+    if (!finished || !job || job.status !== 'completed' || job.processedItems <= 0 || handledJob.current === job.id) return;
+    handledJob.current = job.id;
+    onImported(job, type);
+    window.setTimeout(() => void refreshReminders(), RADAR_REFRESH_DELAY_MS);
+  }, [finished, job, type, onImported, refreshReminders]);
 
   const busy = uploading || (job !== null && !finished);
   const meta = TYPE_META[type];
